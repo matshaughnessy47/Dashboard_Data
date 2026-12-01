@@ -130,9 +130,10 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 
 <section id="alt" class="page">
   <div class="card wide">
-    <h3>Alternate Site Suitability – raster-based site suitability</h3>
+    <h3>Alternate Site Suitability – 80% (left) vs 70% (right) probability</h3>
     <div style="position:relative">
       <div id="map-alt" class="map"></div>
+      <div class="swlabel" style="left:12px;top:92px">80% probability</div><div class="swlabel" style="right:12px;top:92px">70% probability</div>
       <input id="swipe" type="range" min="0" max="100" value="50" title="Drag to swipe">
       
     </div>
@@ -423,7 +424,7 @@ async function renderAlt(){
     };
     m.clip=clip; ['move','zoom','resize','layeradd'].forEach(ev=>m.on(ev,clip)); m.l70.on('tileload',clip); m.l80.on('tileload',clip);
     $('swipe').addEventListener('input',clip);
-    legend(m,'<b>Suitability</b><br><i style="background:#0070ff"></i>Predicted suitable site<br>Drag the slider to compare the two models');
+    legend(m,'<b>Suitability</b><br><i style="background:#0070ff"></i>80% probability (left)<br><i style="background:#f59e0b"></i>70% probability (right)<br>Drag the slider to compare');
   }
   fitTo(m); m.clip();
 }
