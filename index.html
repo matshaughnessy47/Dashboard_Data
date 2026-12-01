@@ -42,6 +42,10 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 .swlabel{position:absolute;top:12px;z-index:1000;background:#000a;color:#fff;padding:3px 8px;border-radius:4px;font-size:.8rem}
 .legend{background:#fff;padding:6px 8px;border-radius:4px;font-size:.78rem;line-height:1.4;box-shadow:0 0 4px #0005}
 .legend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:middle}
+table.clickable tr:not(:first-child){cursor:pointer}table.clickable tr:not(:first-child):hover{background:#e8f3f7}table.clickable tr.sel{background:#d5ebf2}
+table.dt th{position:sticky;top:0;background:#eef3f5;cursor:pointer;white-space:nowrap}
+table.dt td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
+#dt-card button{padding:5px 10px;border:1px solid #9ab;background:#fff;border-radius:4px;cursor:pointer}
 </style>
 </head>
 <body>
@@ -54,6 +58,7 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
     <button data-page="model">Predictive Model</button>
     <button data-page="alt">Alternate Site Suitability</button>
     <button data-page="auto">Spatial Autocorrelation</button>
+    <button data-page="about">About</button>
   </nav>
 </header>
 <main>
@@ -65,8 +70,6 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
     <div class="card wide"><h3>Deployment locations</h3><div id="map-db" class="map"></div></div>
     <div class="card"><h3>Deployments by year</h3><div class="chartbox"><canvas id="c-db-year"></canvas></div></div>
     <div class="card"><h3>Deployments by site (top 25)</h3><div class="chartbox"><canvas id="c-db-site"></canvas></div></div>
-    <div class="card"><h3>Available datasets</h3><table id="t-datasets"></table>
-      <p class="note">Fields detected automatically from the loaded dataset are listed below.</p><div id="fields" class="note"></div></div>
   </div>
 </section>
 
@@ -128,6 +131,25 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
       <p class="note">Percent failure per grid cell; queen-contiguity weights, permutation pseudo p-values.</p></div>
   </div>
 </section>
+
+<section id="about" class="page">
+  <div class="card wide">
+    <h3>About this dashboard</h3>
+    <p class="note">Interactive companion to the <i>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</i> story map. Failure rates only count shallow (above-thermocline) net sets; MID and deep strata are excluded. Net sets are de-duplicated from the per-fish records, and points more than 10 m outside the lake shoreline are not plotted.</p>
+  </div>
+  <div class="card wide" style="margin-top:16px"><h3>Datasets <span class="note">– click a dataset to open it as an interactive table</span></h3>
+    <table id="t-datasets" class="clickable"></table><div id="fields" class="note"></div></div>
+  <div class="card wide" id="dt-card" style="margin-top:16px;display:none">
+    <h3 id="dt-title"></h3>
+    <div class="controls">
+      <input id="dt-search" type="search" placeholder="Search all columns…" style="min-width:260px">
+      <label>Rows per page <select id="dt-size"><option>25</option><option selected>50</option><option>100</option><option>250</option></select></label>
+      <button id="dt-prev">‹ Prev</button><span id="dt-info" class="note" style="margin:0"></span><button id="dt-next">Next ›</button>
+      <button id="dt-csv">Download CSV (filtered)</button>
+    </div>
+    <div style="overflow:auto;max-height:70vh"><table id="dt" class="dt"></table></div>
+  </div>
+</section>
 </main>
 
 <script>
@@ -162,10 +184,15 @@ function toRecords(j){
   for(const k in j) if(Array.isArray(j[k])) return j[k];
   return [];
 }
+const rawCache = {};
+async function getRaw(name){
+  if(!rawCache[name]){ const d=DATASETS[name]; rawCache[name]=toRecords(await fetchJSON(d.file, d.label)); setStatus(''); }
+  return rawCache[name];
+}
 async function getData(name){
   if(cache[name]) return cache[name];
   const d=DATASETS[name];
-  const raw = toRecords(await fetchJSON(d.file, d.label));
+  const raw = await getRaw(name);
   cache[name] = normalise(raw);
   await LAKEP;
   for(const d of cache[name].deployments){ if(d.lat!=null&&!nearLake(d.lat,d.lon)){ d.lat=d.lon=null; d.offLake=true; droppedOffLake++; } }
@@ -235,9 +262,12 @@ function isFailure(d, limit){ return d.fail!=null ? d.fail : (d.depth!=null && d
 const range = (a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
 function group(arr,keyFn){ const m=new Map(); for(const x of arr){const k=keyFn(x); if(!m.has(k))m.set(k,[]); m.get(k).push(x);} return m; }
 function makeChart(id,cfg){ if(charts[id])charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+// maps stay locked on Yellowstone Lake
+const LAKE_BOUNDS=[[44.25,-110.60],[44.58,-110.15]];
+const LOCK={minZoom:9,maxZoom:17,maxBounds:[[43.9,-111.0],[44.9,-109.7]],maxBoundsViscosity:1};
 function getMap(id){
   if(maps[id]) return maps[id];
-  const m=L.map(id).setView([44.45,-110.37],10);
+  const m=L.map(id,LOCK).fitBounds(LAKE_BOUNDS);
   L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri World Imagery',maxZoom:17}).addTo(m);
   m.layer=L.layerGroup().addTo(m); maps[id]=m; return m;
 }
@@ -269,7 +299,7 @@ function depPopup(d){
 function kpi(id,items){ $(id).innerHTML=items.map(([l,v])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join(''); }
 const pct = x => (x*100).toFixed(1)+'%';
 const colorRamp = p => `rgb(${Math.round(60+195*p)},${Math.round(180-120*p)},70)`;
-function fitTo(map,pts){ if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.1)); }
+function fitTo(map){ map.invalidateSize(); map.fitBounds(LAKE_BOUNDS); }
 
 function gridCells(deps,size,limit){
   const cells=new Map();
@@ -296,9 +326,6 @@ async function renderDatabase(){
   makeChart('c-db-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Deployments',data:yrs.map(y=>byYear.get(y).length),backgroundColor:'#0b6e8a'}]},options:{maintainAspectRatio:false}});
   const bySite=[...group(deps,d=>d.site)].sort((a,b)=>b[1].length-a[1].length).slice(0,25);
   makeChart('c-db-site',{type:'bar',data:{labels:bySite.map(s=>s[0]),datasets:[{label:'Deployments',data:bySite.map(s=>s[1].length),backgroundColor:'#e07b39'}]},options:{maintainAspectRatio:false}});
-  $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th></tr>'+Object.values(DATASETS).map(d=>`<tr><td>${d.label}</td><td><a href="${encodeURI(d.file)}">${d.file}</a></td><td>${d.mb}</td></tr>`).join('');
-  const f=ds.fields;
-  $('fields').innerHTML=`<b>Detected:</b> id=${f.id}, year=${f.year}, site=${f.site}, depth=${f.depthStart||''}/${f.depthEnd||''}, failure flag=${f.failure||'none (depth beyond limit used instead)'}, coordinates=${f.lat?f.lat+'/'+f.lon:f.coords.join(', ')}<br><b>All fields:</b> ${f.all.join(', ')}`;
   const m=getMap('map-db'); m.layer.clearLayers(); const pts=[];
   for(const d of deps){ if(d.lat==null)continue; pts.push([d.lat,d.lon]); L.circleMarker([d.lat,d.lon],{radius:3,color:'#0b6e8a',weight:1,fillOpacity:.6}).bindTooltip(`${d.site} ${d.year||''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
   fitTo(m,pts);
@@ -336,7 +363,7 @@ const q=(layer,extra='')=>`${SVC}/${layer}/query?where=1%3D1&outFields=*&outSR=4
 const SITE_COL={even:'#377eb8',odd:'#e31a1c',fixed:'#4daf4a'};
 function initModelMap(){
   if(maps['map-model']) return maps['map-model'];
-  const m=L.map('map-model',{maxZoom:16}).setView([44.45,-110.37],10);
+  const m=L.map('map-model',{...LOCK,maxZoom:16}).fitBounds(LAKE_BOUNDS);
   L.tileLayer(HILLSHADE,{attribution:'Esri World Hillshade',maxZoom:16}).addTo(m);
   m.prob=L.tileLayer(TILES+'/Probability_Model/MapServer/tile/{z}/{y}/{x}',{minZoom:10,maxZoom:16,maxNativeZoom:16,opacity:.85,attribution:'Probability Model'}).addTo(m);
   m.nets=L.layerGroup().addTo(m); m.sites=L.layerGroup(); m.bad=L.layerGroup();
@@ -365,17 +392,18 @@ function drawNets(m,nets,fit){
   const ends=f=>{const c=f.geometry.type==='MultiLineString'?f.geometry.coordinates.flat(1):f.geometry.coordinates; return [c[0],c[c.length-1]];};
   const feats=nets.features.filter(f=>(y==='all'||f.properties.year==y)&&ends(f).every(p=>nearLake(p[1],p[0])));
   const g=L.geoJSON({type:'FeatureCollection',features:feats},{style:f=>y==='all'?{color:'#000',weight:2}:{color:f.properties.fail_stratum?'#e31a1c':'#000',weight:3},onEachFeature:(f,l)=>l.bindTooltip(`Site ${f.properties.site}, ${f.properties.year} – depth ${f.properties.depthstart}–${f.properties.depthend} m – ${f.properties.fail_stratum?'FAIL':'success'}`).bindPopup(()=>{const c=f.geometry.type==='MultiLineString'?f.geometry.coordinates.flat(1):f.geometry.coordinates,e=[c[0],c[c.length-1]].map(p=>inLake(p[1],p[0])); return tableHtml('Net deployment – site '+f.properties.site+', '+f.properties.year,f.properties,e.includes(false)?'<div style="color:#c00;font-weight:600">⚠ Net end plotted outside Yellowstone Lake – check coordinates</div>':'');},{maxWidth:360})}).addTo(m.nets);
-  if(fit&&feats.length)m.fitBounds(g.getBounds().pad(.1));
+  if(fit)fitTo(m);
 }
 // ---------- page: alternate site suitability ----------
 async function renderAlt(){
   let m=maps['map-alt'];
   if(!m){
-    m=L.map('map-alt',{maxZoom:16}).setView([44.38,-110.35],10); maps['map-alt']=m;
+    m=L.map('map-alt',{...LOCK,maxZoom:16}).fitBounds(LAKE_BOUNDS); maps['map-alt']=m;
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri World Imagery',maxZoom:16}).addTo(m);
     const opt={maxNativeZoom:16,maxZoom:16,minZoom:9};
-    m.l70=L.tileLayer(TILES+'/Site_Suitability_70__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
-    m.l80=L.tileLayer(TILES+'/Site_Suitability_80__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
+    // the published service names are inverted relative to coverage: the "80" service is the broader (70% success) surface
+    m.l70=L.tileLayer(TILES+'/Site_Suitability_80__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
+    m.l80=L.tileLayer(TILES+'/Site_Suitability_70__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
     m.sitesL=L.layerGroup();
     L.control.layers(null,{'Site Locations':m.sitesL},{collapsed:false}).addTo(m);
     svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1}),onEachFeature:(f,l)=>l.bindPopup(()=>tableHtml('Site location',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.sitesL)).catch(()=>{});
@@ -389,7 +417,7 @@ async function renderAlt(){
     $('swipe').addEventListener('input',clip);
     legend(m,'<b>Suitability</b><br><i style="background:#0070ff"></i>Predicted suitable site<br>Left of slider: 70% model<br>Right of slider: 80% model');
   }
-  m.invalidateSize(); m.clip();
+  fitTo(m); m.clip();
 }
 // ---------- page: spatial autocorrelation ----------
 function neighbours(cells){
@@ -451,8 +479,47 @@ async function renderAuto(){
   makeChart('c-moran',{type:'bar',data:{labels:yrs,datasets:[{label:"Moran's I",data:renderAuto[key].map(v=>isFinite(v)?v:null),backgroundColor:'#0b6e8a'}]},options:{maintainAspectRatio:false}});
 }
 
+// ---------- page: about (dataset list + interactive table) ----------
+const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
+async function renderAbout(){
+  $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th></tr>'+Object.entries(DATASETS).map(([k,d])=>`<tr data-ds="${k}"><td>${d.label}</td><td>${esc(d.file)}</td><td>${d.mb}</td></tr>`).join('');
+  document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.onclick=()=>openTable(tr.dataset.ds));
+}
+async function openTable(name){
+  document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.classList.toggle('sel',tr.dataset.ds===name));
+  $('dt-card').style.display='block'; $('dt-title').textContent=DATASETS[name].label;
+  const rows=await getRaw(name); setStatus('');
+  const cols=new Set(); for(let i=0;i<Math.min(rows.length,3000);i++)Object.keys(rows[i]).forEach(k=>cols.add(k));
+  Object.assign(DT,{rows,cols:[...cols],page:0,sort:null,dir:1,name,hay:null}); $('dt-search').value='';
+  const f=(cache[name]||{}).fields; $('fields').innerHTML=`<b>Fields in ${esc(DATASETS[name].label)}:</b> ${DT.cols.map(esc).join(', ')}`;
+  dtFilter(); $('dt-card').scrollIntoView({behavior:'smooth'});
+}
+function dtFilter(){
+  const s=$('dt-search').value.trim().toLowerCase();
+  if(s&&!DT.hay) DT.hay=DT.rows.map(r=>Object.values(r).join('\u0001').toLowerCase());
+  DT.view=s?DT.rows.filter((r,i)=>DT.hay[i].includes(s)):DT.rows.slice();
+  if(DT.sort){ const k=DT.sort,d=DT.dir; DT.view.sort((a,b)=>{ const x=a[k],y=b[k]; if(x==null||x==='')return 1; if(y==null||y==='')return -1; const nx=+x,ny=+y; return (isFinite(nx)&&isFinite(ny)?nx-ny:String(x).localeCompare(String(y)))*d; }); }
+  DT.page=0; dtDraw();
+}
+function dtDraw(){
+  const size=+$('dt-size').value, pages=Math.max(1,Math.ceil(DT.view.length/size)); DT.page=Math.min(DT.page,pages-1);
+  const slice=DT.view.slice(DT.page*size,DT.page*size+size);
+  $('dt').innerHTML='<thead><tr>'+DT.cols.map(c=>`<th data-c="${esc(c)}">${esc(c)}${DT.sort===c?(DT.dir>0?' ▲':' ▼'):''}</th>`).join('')+'</tr></thead><tbody>'+slice.map(r=>'<tr>'+DT.cols.map(c=>`<td title="${esc(r[c]??'')}">${esc(r[c]??'')}</td>`).join('')+'</tr>').join('')+'</tbody>';
+  $('dt').querySelectorAll('th').forEach(th=>th.onclick=()=>{ DT.dir=DT.sort===th.dataset.c?-DT.dir:1; DT.sort=th.dataset.c; dtFilter(); });
+  $('dt-info').textContent=`Page ${DT.page+1} of ${pages} · ${DT.view.length.toLocaleString()} of ${DT.rows.length.toLocaleString()} records`;
+}
+$('dt-search').oninput=()=>{ clearTimeout(DT.t); DT.t=setTimeout(dtFilter,250); };
+$('dt-size').onchange=()=>{DT.page=0;dtDraw();};
+$('dt-prev').onclick=()=>{DT.page=Math.max(0,DT.page-1);dtDraw();};
+$('dt-next').onclick=()=>{DT.page++;dtDraw();};
+$('dt-csv').onclick=()=>{
+  const cell=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+  const csv=[DT.cols.map(cell).join(','),...DT.view.map(r=>DT.cols.map(c=>cell(r[c])).join(','))].join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download=(DT.name||'data')+'.csv'; a.click();
+};
+
 // ---------- navigation ----------
-const renderers={database:renderDatabase,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto};
+const renderers={database:renderDatabase,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,about:renderAbout};
 async function show(page){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===page));
