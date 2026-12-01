@@ -76,8 +76,8 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 #swipe{position:absolute;left:0;top:0;width:100%;height:100%;margin:0;z-index:1000;-webkit-appearance:none;appearance:none;background:transparent;pointer-events:none;outline:none}
 #swipe::-webkit-slider-runnable-track{height:100%;background:transparent}
 #swipe::-moz-range-track{height:100%;background:transparent}
-#swipe::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:radial-gradient(circle at 50% 50%,#fff 0 15px,#d9a441 15px 17px,transparent 17px),linear-gradient(#fff,#fff) 50% 0/4px 100% no-repeat}
-#swipe::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:radial-gradient(circle at 50% 50%,#fff 0 15px,#d9a441 15px 17px,transparent 17px),linear-gradient(#fff,#fff) 50% 0/4px 100% no-repeat}
+#swipe::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
+#swipe::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
 </style>
 </head>
 <body>
@@ -130,13 +130,13 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 
 <section id="alt" class="page">
   <div class="card wide">
-    <h3>Alternate Site Suitability – 70% (left) vs 80% (right) success models</h3>
+    <h3>Alternate Site Suitability – 80% (left) vs 70% (right) success models</h3>
     <div style="position:relative">
       <div id="map-alt" class="map"></div>
       <input id="swipe" type="range" min="0" max="100" value="50" title="Drag to swipe">
-      <div class="swlabel" style="left:12px">70% model</div><div class="swlabel" style="right:12px">80% model</div>
+      <div class="swlabel" style="left:12px">80% probability</div><div class="swlabel" style="right:12px">70% probability</div>
     </div>
-    <p class="note">Blue areas are predicted suitable locations. Drag the slider to compare the 70% and 80% models (suitability appears in the South Arm and South East Arm). Site locations can be toggled in the layer control.</p>
+    <p class="note">Blue areas are predicted suitable locations. Drag the slider to compare the 80% and 70% probability models (suitability appears in the South Arm and South East Arm). Site locations can be toggled in the layer control.</p>
   </div>
 </section>
 
@@ -423,7 +423,7 @@ async function renderAlt(){
     };
     m.clip=clip; ['move','zoom','resize','layeradd'].forEach(ev=>m.on(ev,clip)); m.l70.on('tileload',clip); m.l80.on('tileload',clip);
     $('swipe').addEventListener('input',clip);
-    legend(m,'<b>Suitability</b><br><i style="background:#0070ff"></i>Predicted suitable site<br>Left of slider: 70% model<br>Right of slider: 80% model');
+    legend(m,'<b>Suitability</b><br><i style="background:#0070ff"></i>Predicted suitable site<br>Left of slider: 80% probability<br>Right of slider: 70% probability');
   }
   fitTo(m); m.clip();
 }
