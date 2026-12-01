@@ -210,7 +210,8 @@ function normalise(raw){
     const depth=Math.max(ds??-1,de??-1);
     let fail=null;
     if(kFail){ const b=isTrue(r[kFail]); if(b!=null) fail=failIsSuccess?!b:b; }
-    const rec={id,year:isFinite(year)?year:null,site:kSite?String(r[kSite]):'?',depth:depth>=0?depth:null,lat,lon,E,N,fail};
+    const strata=r.depthstrata==null?'':String(r.depthstrata).toUpperCase();
+    const rec={id,year:isFinite(year)?year:null,site:kSite?String(r[kSite]):'?',depth:depth>=0?depth:null,lat,lon,E,N,fail,strata};
     seen.set(id!=null?id:Symbol(),rec);
   }
   const deployments=[...seen.values()];
@@ -218,6 +219,8 @@ function normalise(raw){
 }
 
 // A deployment fails when a failure flag says so; with no flag, a net set deeper than the limit counts as off-target.
+// Only shallow (above-thermocline) net sets are evaluated; MID and D (deep) strata are excluded.
+const isShallow = d => d.strata!=='MID' && d.strata!=='D' && d.depth!=null;
 function isFailure(d, limit){ return d.fail!=null ? d.fail : (d.depth!=null && d.depth>limit); }
 
 // ---------- helpers ----------
@@ -272,7 +275,7 @@ async function renderDatabase(){
 async function renderDeploy(){
   const [y0,y1]=$('period').value.split('-').map(Number); const limit=+$('depthlim').value;
   const ds=await getData(y0<2020?'combined':'modern');
-  const deps=ds.deployments.filter(d=>d.year>=y0&&d.year<=y1);
+  const deps=ds.deployments.filter(d=>isShallow(d)&&d.year>=y0&&d.year<=y1);
   const yrs=range(y0,y1).filter(y=>deps.some(d=>d.year===y));
   const sel=$('deploy-year'); const cur=sel.value;
   sel.innerHTML='<option value="all">All years</option>'+yrs.map(y=>`<option>${y}</option>`).join(''); if(yrs.map(String).includes(cur))sel.value=cur;
@@ -293,7 +296,7 @@ async function renderDeploy(){
 // ---------- page: predictive model ----------
 async function renderModel(){
   const ds=await getData('combined'); const limit=10;
-  const deps=ds.deployments.filter(d=>d.year>=2010&&d.year<=2025);
+  const deps=ds.deployments.filter(d=>isShallow(d)&&d.year>=2010&&d.year<=2025);
   const yrs=range(2010,2025).filter(y=>deps.some(d=>d.year===y));
   const byY=group(deps,d=>d.year);
   makeChart('c-model-year',{type:'line',data:{labels:yrs,datasets:[{label:'% failure',data:yrs.map(y=>100*byY.get(y).filter(d=>isFailure(d,limit)).length/byY.get(y).length),borderColor:'#d33333',backgroundColor:'#d33333',tension:.2}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'% failure'}}}}});
@@ -310,7 +313,7 @@ async function renderModel(){
 // ---------- page: alternate site suitability ----------
 async function renderAlt(){
   const ds=await getData('modern'); const limit=10, thr=+$('alt-thr').value, minN=+$('alt-min').value;
-  const cells=gridCells(ds.deployments,+$('alt-cell').value,limit).filter(c=>c.n>=minN);
+  const cells=gridCells(ds.deployments.filter(isShallow),+$('alt-cell').value,limit).filter(c=>c.n>=minN);
   const ok=cells.filter(c=>1-c.rate>=thr);
   kpi('kpi-alt',[['Cells evaluated',cells.length],[`Cells ≥ ${Math.round(thr*100)}% success`,ok.length],['Share suitable',cells.length?pct(ok.length/cells.length):'–']]);
   const m=getMap('map-alt'); m.layer.clearLayers(); const pts=[];
@@ -357,7 +360,7 @@ const giCol=g=>g>=2.58?'#b2182b':g>=1.96?'#ef8a62':g>=1.65?'#fddbc7':g<=-2.58?'#
 const cellsForYear=(deps,y,size)=>gridCells(deps.filter(d=>d.year==y),size,10).filter(c=>c.n>=2);
 
 async function renderAuto(){
-  const ds=await getData('combined'); const deps=ds.deployments.filter(d=>d.year>=2010);
+  const ds=await getData('combined'); const   deps=ds.deployments.filter(d=>isShallow(d)&&d.year>=2010);
   const yrs=[...new Set(deps.map(d=>d.year))].sort();
   const sel=$('auto-year'); const cur=sel.value;
   if(!sel.options.length){ sel.innerHTML=yrs.map(y=>`<option>${y}</option>`).join(''); sel.value=yrs.includes(2025)?'2025':yrs[yrs.length-1]; }
