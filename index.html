@@ -464,7 +464,7 @@ async function show(page){
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.page));
 $('period').onchange=()=>{ $('deploy-year').value='all'; show('deploy'); };
 ['deploy-year','depthlim'].forEach(i=>$(i).onchange=()=>show('deploy'));
-['model-year','model-cell'].forEach(i=>$(i).onchange=()=>show('model'));
+
 
 ['auto-year','auto-stat','auto-cell'].forEach(i=>$(i).onchange=()=>show('auto'));
 show(renderers[location.hash.slice(1)]?location.hash.slice(1):'database');
