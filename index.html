@@ -48,12 +48,37 @@ table.clickable tr:not(:first-child){cursor:pointer}table.clickable tr:not(:firs
 table.dt th{position:sticky;top:0;background:#eef3f5;cursor:pointer;white-space:nowrap}
 table.dt td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
 #dt-card button{padding:5px 10px;border:1px solid #9ab;background:#fff;border-radius:4px;cursor:pointer}
+body{font-family:Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#eef1f3;-webkit-font-smoothing:antialiased}
+header{background:linear-gradient(135deg,#2b1a10 0%,#4a2a17 55%,#7a3a1a 100%);padding:16px 32px 0;box-shadow:0 2px 10px #0004;border-bottom:3px solid #d9a441}
+header h1{font-size:1.45rem;font-weight:600;letter-spacing:.2px}
+header p{font-size:.82rem;opacity:.8;letter-spacing:.6px;text-transform:uppercase}
+.hero img{height:72px;width:72px}
+nav{gap:2px;margin-top:8px}
+nav button{background:transparent;color:#f3e3c3;padding:11px 20px;border-radius:6px 6px 0 0;font-size:.88rem;font-weight:500;letter-spacing:.3px;transition:background .15s}
+nav button:hover{background:#ffffff1f}
+nav button.active{background:#eef1f3;color:#7a3a1a;font-weight:700}
+main{padding:24px 32px;max-width:1600px}
+.card{border-radius:10px;padding:18px;box-shadow:0 1px 3px #0001,0 4px 14px #0000000d;border:1px solid #e1e6ea}
+.card h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.8px;color:#4a2a17;border-bottom:2px solid #d9a441;display:inline-block;padding-bottom:4px;margin:0 0 12px}
+.map{border-radius:8px;border:1px solid #d3d9de}
+.kpi{border-left:4px solid #d9a441;border-radius:8px;padding:12px 20px;min-width:160px;border-top:1px solid #e1e6ea;border-right:1px solid #e1e6ea;border-bottom:1px solid #e1e6ea}
+.kpi b{font-size:1.6rem;font-weight:700;color:#4a2a17}
+.kpi{font-size:.72rem;text-transform:uppercase;letter-spacing:.6px;color:#667}
+.controls{background:#fff;padding:10px 16px;border-radius:10px;border:1px solid #e1e6ea;box-shadow:0 1px 3px #0001;font-size:.8rem;font-weight:600;color:#4a2a17;text-transform:uppercase;letter-spacing:.5px}
+.controls select,.controls input{padding:6px 8px;border:1px solid #c4ccd2;border-radius:6px;font-size:.85rem;text-transform:none;letter-spacing:0;font-weight:400;color:var(--ink)}
+.controls .note{text-transform:none;letter-spacing:0;font-weight:400}
+.note{color:#5d6a73;line-height:1.5}
+table.dt th{background:#4a2a17;color:#fff}
+th{color:#4a2a17}
+#dt-card button{background:#4a2a17;color:#fff;border:0}
+table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr.sel{background:#efdcae}
+.legend{border-radius:6px;box-shadow:0 1px 6px #0004}
 </style>
 </head>
 <body>
 <header>
   <div class="hero"><img src="mattsmaps.png" alt="Matt's Maps"><div><h1>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</h1>
-  <p>Interactive dashboard based on the Yellowstone Lake Distribution Netting story map</p></div></div>
+  <p>Yellowstone Lake Distribution Netting &middot; Lake Trout Suppression Program</p></div></div>
   <nav id="nav">
     <button data-page="deploy" class="active">Deployment Analysis</button>
     <button data-page="model">Predictive Model</button>
@@ -127,7 +152,7 @@ table.dt td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ell
 <section id="about" class="page">
   <div class="card wide">
     <h3>About this dashboard</h3>
-    <p class="note">Interactive companion to the <i>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</i> story map. Failure rates only count shallow (above-thermocline) net sets; MID and deep strata are excluded. Net sets are de-duplicated from the per-fish records, and points more than 10 m outside the lake shoreline are not plotted.</p>
+    <p class="note">Interactive dashboard for the Yellowstone Lake Distribution Netting – Above Thermocline Analysis. Failure rates only count shallow (above-thermocline) net sets; MID and deep strata are excluded. Net sets are de-duplicated from the per-fish records, and points more than 10 m outside the lake shoreline are not plotted.</p>
   </div>
   <div class="card wide" style="margin-top:16px"><h3>Datasets <span class="note">– click a dataset to open it as an interactive table</span></h3>
     <table id="t-datasets" class="clickable"></table><div id="fields" class="note"></div></div>
