@@ -205,7 +205,8 @@ function normalise(raw){
   const seen=new Map();
   for(const r of raw){
     const id=kId?r[kId]:null;
-    if(id!=null && seen.has(id)) continue;
+    // activityid carries a trailing _NN fish number; strip it so each net set counts once
+    const key=id!=null?String(id).replace(/(_\d{14})_\d+$/,'$1'):null;
     let year=kYear?parseInt(r[kYear]):NaN;
     if(!isFinite(year)&&id){ const m=/_(\d{4})\d{4}/.exec(id); if(m) year=+m[1]; }
     // easting/northing fields can be swapped, so classify by magnitude
@@ -219,7 +220,9 @@ function normalise(raw){
     if(kFail){ const b=isTrue(r[kFail]); if(b!=null) fail=failIsSuccess?!b:b; }
     const strata=r.depthstrata==null?'':String(r.depthstrata).toUpperCase();
     const rec={id,year:isFinite(year)?year:null,site:kSite?String(r[kSite]):'?',depth:depth>=0?depth:null,lat,lon,E,N,fail,strata,raw:r};
-    seen.set(id!=null?id:Symbol(),rec);
+    const prev=key!=null?seen.get(key):null;
+    if(prev){ for(const f of ['lat','lon','E','N','depth','year']) if(prev[f]==null&&rec[f]!=null) prev[f]=rec[f]; if(!prev.strata&&rec.strata)prev.strata=rec.strata; if(prev.fail==null)prev.fail=rec.fail; continue; }
+    seen.set(key!=null?key:Symbol(),rec);
   }
   const deployments=[...seen.values()];
   return {deployments, fields:{id:kId,year:kYear,site:kSite,depthStart:kDS,depthEnd:kDE,failure:kFail,lat:kLat,lon:kLon,coords:coordKeys,all:keys}, rawCount:raw.length};
