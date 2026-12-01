@@ -55,8 +55,7 @@ table.dt td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ell
   <div class="hero"><img src="mattsmaps.png" alt="Matt's Maps"><div><h1>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</h1>
   <p>Interactive dashboard based on the Yellowstone Lake Distribution Netting story map</p></div></div>
   <nav id="nav">
-    <button data-page="database" class="active">Netting Database</button>
-    <button data-page="deploy">Deployment Analysis</button>
+    <button data-page="deploy" class="active">Deployment Analysis</button>
     <button data-page="model">Predictive Model</button>
     <button data-page="alt">Alternate Site Suitability</button>
     <button data-page="auto">Spatial Autocorrelation</button>
@@ -66,16 +65,7 @@ table.dt td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ell
 <main>
 <div id="status">Loading data…</div>
 
-<section id="database" class="page active">
-  <div class="kpis" id="kpi-db"></div>
-  <div class="grid">
-    <div class="card wide"><h3>Deployment locations</h3><div id="map-db" class="map"></div></div>
-    <div class="card"><h3>Deployments by year</h3><div class="chartbox"><canvas id="c-db-year"></canvas></div></div>
-    <div class="card"><h3>Deployments by site (top 25)</h3><div class="chartbox"><canvas id="c-db-site"></canvas></div></div>
-  </div>
-</section>
-
-<section id="deploy" class="page">
+<section id="deploy" class="page active">
   <div class="controls">
     <label>Period
       <select id="period">
@@ -319,20 +309,6 @@ function cellRect(c){
   return [[c.lat-dLat,c.lon-dLon],[c.lat+dLat,c.lon+dLon]];
 }
 
-// ---------- page: database ----------
-async function renderDatabase(){
-  const ds=await getData('modern');
-  const deps=ds.deployments, yrs=[...new Set(deps.map(d=>d.year).filter(Boolean))].sort();
-  kpi('kpi-db',[['Deployments (Modern set)',deps.length.toLocaleString()],['Sites',new Set(deps.map(d=>d.site)).size],['Years',yrs.length?yrs[0]+'–'+yrs[yrs.length-1]:'n/a'],['Raw records',ds.rawCount.toLocaleString()]]);
-  const byYear=group(deps,d=>d.year);
-  makeChart('c-db-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Deployments',data:yrs.map(y=>byYear.get(y).length),backgroundColor:'#0b6e8a'}]},options:{maintainAspectRatio:false}});
-  const bySite=[...group(deps,d=>d.site)].sort((a,b)=>b[1].length-a[1].length).slice(0,25);
-  makeChart('c-db-site',{type:'bar',data:{labels:bySite.map(s=>s[0]),datasets:[{label:'Deployments',data:bySite.map(s=>s[1].length),backgroundColor:'#e07b39'}]},options:{maintainAspectRatio:false}});
-  const m=getMap('map-db'); m.layer.clearLayers(); const pts=[];
-  for(const d of deps){ if(d.lat==null)continue; pts.push([d.lat,d.lon]); L.circleMarker([d.lat,d.lon],{radius:3,color:'#0b6e8a',weight:1,fillOpacity:.6}).bindTooltip(`${d.site} ${d.year||''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
-  fitTo(m,pts);
-}
-
 // ---------- page: deployment analysis ----------
 async function renderDeploy(){
   const [y0,y1]=$('period').value.split('-').map(Number); const limit=+$('depthlim').value;
@@ -521,7 +497,7 @@ $('dt-csv').onclick=()=>{
 };
 
 // ---------- navigation ----------
-const renderers={database:renderDatabase,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,about:renderAbout};
+const renderers={deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,about:renderAbout};
 async function show(page){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===page));
@@ -536,7 +512,7 @@ $('period').onchange=()=>{ $('deploy-year').value='all'; show('deploy'); };
 
 
 ['auto-year','auto-stat','auto-cell'].forEach(i=>$(i).onchange=()=>show('auto'));
-show(renderers[location.hash.slice(1)]?location.hash.slice(1):'database');
+show(renderers[location.hash.slice(1)]?location.hash.slice(1):'deploy');
 </script>
 </body>
 </html>
