@@ -23,7 +23,10 @@ main{padding:18px 24px;max-width:1500px;margin:auto}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
 .card{background:var(--card);border-radius:8px;padding:14px;box-shadow:0 1px 4px #0002}
 .card h3{margin:0 0 8px;font-size:1rem;color:var(--accent)}
-.map{height:480px;border-radius:6px}
+.map{height:calc(100vh - 250px);min-height:560px;border-radius:6px}
+.card.wide{grid-column:1/-1}
+.kpis.compact{margin-bottom:10px}.kpi{padding:6px 12px}.kpi b{font-size:1.15rem}
+.chartbox.sm{height:300px}
 .chartbox{position:relative;height:340px}
 .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
 .controls select,.controls input{padding:5px;border-radius:4px;border:1px solid #9ab}
@@ -57,11 +60,11 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 <section id="database" class="page active">
   <div class="kpis" id="kpi-db"></div>
   <div class="grid">
+    <div class="card wide"><h3>Deployment locations</h3><div id="map-db" class="map"></div></div>
     <div class="card"><h3>Deployments by year</h3><div class="chartbox"><canvas id="c-db-year"></canvas></div></div>
     <div class="card"><h3>Deployments by site (top 25)</h3><div class="chartbox"><canvas id="c-db-site"></canvas></div></div>
     <div class="card"><h3>Available datasets</h3><table id="t-datasets"></table>
       <p class="note">Fields detected automatically from the loaded dataset are listed below.</p><div id="fields" class="note"></div></div>
-    <div class="card"><h3>Deployment locations</h3><div id="map-db" class="map"></div></div>
   </div>
 </section>
 
@@ -79,7 +82,7 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
   </div>
   <div class="kpis" id="kpi-deploy"></div>
   <div class="grid">
-    <div class="card"><h3>Deployment map</h3><div id="map-deploy" class="map"></div></div>
+    <div class="card wide"><h3>Deployment map</h3><div id="map-deploy" class="map"></div></div>
     <div class="card"><h3>Deployment failures by year</h3><div class="chartbox"><canvas id="c-fail-year"></canvas></div></div>
     <div class="card"><h3>Deployment failures by site</h3><div class="chartbox"><canvas id="c-fail-site"></canvas></div></div>
     <div class="card"><h3>Nets beyond depth limit by year</h3><div class="chartbox"><canvas id="c-deep-year"></canvas></div></div>
@@ -88,13 +91,13 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 
 <section id="model" class="page">
   <div class="controls">
-    <label>Map year <select id="model-year"></select></label>
-    <label>Cell size (m) <select id="model-cell"><option>250</option><option selected>500</option><option>1000</option></select></label>
+    <label>Net deployments year <select id="model-year"></select></label>
+    <span class="note" style="margin:0">Raster-based supervised classification (slope, roughness, distance to shoreline). Trained on 2004–2023, validated on 2024–2025: 86% of deployments predicted correctly. Probability surface covers a 200 m buffer from shore. 2010 and 2023 have the lowest success rates.</span>
   </div>
   <div class="grid">
-    <div class="card"><h3>Percent failure by year (2010–2025)</h3><div class="chartbox"><canvas id="c-model-year"></canvas></div></div>
-    <div class="card"><h3>Raster-style failure surface (grid cells)</h3><div id="map-model" class="map"></div>
-      <p class="note">Each cell shows the observed percent of deployments that failed. Cells with fewer than 2 deployments are omitted.</p></div>
+    <div class="card wide"><h3>Above Thermocline Raster-Based Supervised Classification Predictive Model</h3><div id="map-model" class="map"></div></div>
+    <div class="card"><h3>AT Fail vs Success by Year</h3><div class="chartbox sm"><canvas id="c-model-bin"></canvas></div></div>
+    <div class="card"><h3>10 m Parameter Percent Failure by Year (2010 - 2025)</h3><div class="chartbox sm"><canvas id="c-model-year"></canvas></div></div>
   </div>
 </section>
 
@@ -107,7 +110,8 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
   </div>
   <div class="kpis" id="kpi-alt"></div>
   <div class="grid">
-    <div class="card"><h3>Suitable vs. unsuitable cells</h3><div id="map-alt" class="map"></div></div>
+    <div class="card wide"><h3>Site suitability (story map layers)</h3><div id="map-alt" class="map"></div>
+      <p class="note">Story map tile layers for the selected success threshold, plus site locations. Toggle the data-derived grid cells (from the repo data) in the layer control.</p></div>
     <div class="card"><h3>Top suitable cells</h3><div style="max-height:480px;overflow:auto"><table id="t-alt"></table></div></div>
   </div>
 </section>
@@ -120,7 +124,7 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
   </div>
   <div class="kpis" id="kpi-auto"></div>
   <div class="grid">
-    <div class="card"><h3>Spatial clusters of deployment failure</h3><div id="map-auto" class="map"></div></div>
+    <div class="card wide"><h3>Spatial clusters of deployment failure</h3><div id="map-auto" class="map"></div></div>
     <div class="card"><h3>Global Moran's I by year</h3><div class="chartbox"><canvas id="c-moran"></canvas></div>
       <p class="note">Percent failure per grid cell; queen-contiguity weights, permutation pseudo p-values.</p></div>
   </div>
@@ -294,22 +298,45 @@ async function renderDeploy(){
 }
 
 // ---------- page: predictive model ----------
-async function renderModel(){
-  const ds=await getData('combined'); const limit=10;
-  const deps=ds.deployments.filter(d=>isShallow(d)&&d.year>=2010&&d.year<=2025);
-  const yrs=range(2010,2025).filter(y=>deps.some(d=>d.year===y));
-  const byY=group(deps,d=>d.year);
-  makeChart('c-model-year',{type:'line',data:{labels:yrs,datasets:[{label:'% failure',data:yrs.map(y=>100*byY.get(y).filter(d=>isFailure(d,limit)).length/byY.get(y).length),borderColor:'#d33333',backgroundColor:'#d33333',tension:.2}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'% failure'}}}}});
-  const sel=$('model-year'); const cur=sel.value;
-  sel.innerHTML='<option value="all">All years</option>'+yrs.map(y=>`<option>${y}</option>`).join(''); if(yrs.map(String).includes(cur))sel.value=cur;
-  const sub=sel.value==='all'?deps:deps.filter(d=>d.year==sel.value);
-  const cells=gridCells(sub,+$('model-cell').value,limit).filter(c=>c.n>=2);
-  const m=getMap('map-model'); m.layer.clearLayers(); const pts=[];
-  for(const c of cells){ const r=cellRect(c); pts.push(...r);
-    L.rectangle(r,{weight:0,fillColor:colorRamp(c.rate),fillOpacity:.65}).bindTooltip(`${pct(c.rate)} failure (${c.f}/${c.n})`).addTo(m.layer); }
-  fitTo(m,pts); legend(m,'<b>% failure</b><br><i style="background:'+colorRamp(0)+'"></i>0%<br><i style="background:'+colorRamp(.5)+'"></i>50%<br><i style="background:'+colorRamp(1)+'"></i>100%');
+const SVC='https://services3.arcgis.com/HVjI8GKrRtjcQ4Ry/arcgis/rest/services';
+const TILES='https://tiles.arcgis.com/tiles/HVjI8GKrRtjcQ4Ry/arcgis/rest/services';
+const HILLSHADE='https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}';
+const svcCache={};
+async function svcJSON(url){ if(!svcCache[url]) svcCache[url]=fetch(url).then(r=>{ if(!r.ok)throw new Error('HTTP '+r.status); return r.json(); }); return svcCache[url]; }
+const q=(layer,extra='')=>`${SVC}/${layer}/query?where=1%3D1&outFields=*&outSR=4326&resultRecordCount=5000&f=geojson${extra}`;
+const SITE_COL={even:'#377eb8',odd:'#e31a1c',fixed:'#4daf4a'};
+function initModelMap(){
+  if(maps['map-model']) return maps['map-model'];
+  const m=L.map('map-model',{maxZoom:16}).setView([44.45,-110.37],10);
+  L.tileLayer(HILLSHADE,{attribution:'Esri World Hillshade',maxZoom:16}).addTo(m);
+  m.prob=L.tileLayer(TILES+'/Probability_Model/MapServer/tile/{z}/{y}/{x}',{minZoom:10,maxZoom:16,maxNativeZoom:16,opacity:.85,attribution:'Probability Model'}).addTo(m);
+  m.nets=L.layerGroup().addTo(m); m.sites=L.layerGroup(); m.bad=L.layerGroup();
+  L.control.layers(null,{'Probability Model':m.prob,'Net Deployments':m.nets,'Site Locations':m.sites,'Bad Sites (top 5 failures)':m.bad},{collapsed:false,position:'topright'}).addTo(m);
+  maps['map-model']=m; return m;
 }
-
+async function renderModel(){
+  const m=initModelMap();
+  legend(m,'<b>Legend</b><br><i style="background:#2e7d32"></i>Probability model<br><span style="display:inline-block;width:14px;border-top:2px solid #000;margin-right:5px;vertical-align:middle"></span>Net Deployments<br><span style="display:inline-block;width:14px;border-top:2px solid #e31a1c;margin-right:5px;vertical-align:middle"></span>Failed deployment (single year)<br><i style="background:#e31a1c;border-radius:50%"></i>Site: odd &nbsp;<i style="background:#377eb8;border-radius:50%"></i>even &nbsp;<i style="background:#4daf4a;border-radius:50%"></i>fixed<br><i style="background:#000;border-radius:50%;border:2px solid #fc0"></i>Bad site');
+  const sel=$('model-year');
+  const [nets,sites,bad,sf]=await Promise.all([svcJSON(q('Model_Map_WFL1/FeatureServer/0')),svcJSON(q('Model_Map_WFL1/FeatureServer/5')),svcJSON(q('Bad_Sites/FeatureServer/0')),
+    svcJSON(`${SVC}/succes_fail/FeatureServer/0/query?where=1%3D1&outFields=year,fail_stratum&returnGeometry=false&resultRecordCount=5000&f=json`)]);
+  const byY={}; (sf.features||[]).forEach(f=>{const y=f.attributes.year,v=f.attributes.fail_stratum; if(y==null||v==null)return; (byY[y]=byY[y]||{n:0,f:0}).n++; byY[y].f+=v?1:0;});
+  const yrs=Object.keys(byY).map(Number).sort((a,b)=>a-b);
+  makeChart('c-model-bin',{type:'bar',data:{labels:yrs,datasets:[{label:'0 (success)',data:yrs.map(y=>100*(1-byY[y].f/byY[y].n)),backgroundColor:'#2e7d32'},{label:'1 (fail)',data:yrs.map(y=>100*byY[y].f/byY[y].n),backgroundColor:'#c62828'}]},options:{maintainAspectRatio:false,scales:{x:{stacked:true,title:{display:true,text:'Year'}},y:{stacked:true,max:100,title:{display:true,text:'% of deployments'}}}}});
+  makeChart('c-model-year',{type:'line',data:{labels:yrs,datasets:[{label:'Percent Failure',data:yrs.map(y=>byY[y].f/byY[y].n),borderColor:'#5E8FD0',backgroundColor:'#5E8FD0',tension:.4,pointRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:1,title:{display:true,text:'Percent Failure'}},x:{title:{display:true,text:'Year'}}}}});
+  const cur=sel.value; const ny=[...new Set(nets.features.map(f=>f.properties.year))].sort();
+  sel.innerHTML='<option value="all">All years</option>'+ny.map(y=>`<option>${y}</option>`).join(''); if(ny.map(String).includes(cur))sel.value=cur;
+  sel.onchange=()=>drawNets(m,nets);
+  m.sites.clearLayers(); L.geoJSON(sites,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:'#fff',weight:1,fillColor:SITE_COL[String(f.properties.Type).toLowerCase()]||'#888',fillOpacity:1}),onEachFeature:(f,l)=>l.bindTooltip('Site ('+f.properties.Type+')')}).addTo(m.sites);
+  m.bad.clearLayers(); L.geoJSON(bad,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:9,color:'#fc0',weight:3,fillColor:'#000',fillOpacity:.85}),onEachFeature:(f,l)=>l.bindTooltip('Top-5 failure site')}).addTo(m.bad);
+  drawNets(m,nets,true);
+}
+function drawNets(m,nets,fit){
+  const y=$('model-year').value; m.nets.clearLayers();
+  const feats=nets.features.filter(f=>y==='all'||f.properties.year==y);
+  const g=L.geoJSON({type:'FeatureCollection',features:feats},{style:f=>y==='all'?{color:'#000',weight:2}:{color:f.properties.fail_stratum?'#e31a1c':'#000',weight:3},onEachFeature:(f,l)=>l.bindTooltip(`Site ${f.properties.site}, ${f.properties.year} – depth ${f.properties.depthstart}–${f.properties.depthend} m – ${f.properties.fail_stratum?'FAIL':'success'}`)}).addTo(m.nets);
+  if(fit&&feats.length)m.fitBounds(g.getBounds().pad(.1));
+}
 // ---------- page: alternate site suitability ----------
 async function renderAlt(){
   const ds=await getData('modern'); const limit=10, thr=+$('alt-thr').value, minN=+$('alt-min').value;
@@ -317,6 +344,10 @@ async function renderAlt(){
   const ok=cells.filter(c=>1-c.rate>=thr);
   kpi('kpi-alt',[['Cells evaluated',cells.length],[`Cells ≥ ${Math.round(thr*100)}% success`,ok.length],['Share suitable',cells.length?pct(ok.length/cells.length):'–']]);
   const m=getMap('map-alt'); m.layer.clearLayers(); const pts=[];
+  if(m.tile)m.removeLayer(m.tile);
+  m.tile=L.tileLayer(TILES+'/Site_Suitability_'+(thr>=.8?'80':'70')+'__WTL1/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:17,opacity:.85}).addTo(m);
+  if(!m.ctl){ m.ctl=L.control.layers(null,{'Grid cells (repo data)':m.layer},{collapsed:false}).addTo(m); m.removeLayer(m.layer); }
+  if(!m.sitesL){ m.sitesL=L.layerGroup().addTo(m); svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1})}).addTo(m.sitesL)).catch(()=>{}); m.ctl.addOverlay(m.sitesL,'Site Locations'); }
   for(const c of cells){ const good=1-c.rate>=thr, r=cellRect(c); pts.push(...r);
     L.rectangle(r,{weight:1,color:good?'#1a8f3c':'#c33',fillColor:good?'#2ecc71':'#e74c3c',fillOpacity:.45}).bindTooltip(`${pct(1-c.rate)} success (${c.n-c.f}/${c.n})`).addTo(m.layer); }
   fitTo(m,pts); legend(m,'<i style="background:#2ecc71"></i>Suitable<br><i style="background:#e74c3c"></i>Below threshold');
