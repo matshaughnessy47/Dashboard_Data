@@ -85,7 +85,8 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   <div class="hero"><img src="mattsmaps.png" alt="Matt's Maps"><div><h1>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</h1>
   <p>Yellowstone Lake Distribution Netting &middot; Lake Trout Suppression Program</p></div></div>
   <nav id="nav">
-    <button data-page="deploy" class="active">Deployment Analysis</button>
+    <button data-page="intro" class="active">Depth Strata</button>
+    <button data-page="deploy">Deployment Analysis</button>
     <button data-page="model">Predictive Model</button>
     <button data-page="alt">Alternate Site Suitability</button>
     <button data-page="auto">Spatial Autocorrelation</button>
@@ -95,7 +96,16 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 <main>
 <div id="status">Loading data…</div>
 
-<section id="deploy" class="page active">
+<section id="intro" class="page active">
+  <div class="card wide">
+    <h3>Historic YCT and LNS Catch</h3>
+    <div class="chartbox" style="height:min(560px,60vh)"><canvas id="c-intro"></canvas></div>
+    <p class="note" style="font-size:.95rem;margin-top:14px"><b>Figure 3.</b> Historic YCT and LNS catch by depth interval.</p>
+    <p style="font-size:1rem;line-height:1.6;max-width:1000px">The initial 0-5m parameters were put in place due to this strata displaying highest YCT catch numbers. There is very little decrease in YCT catch from 5-10m, meaning a 0-10m range still produces high YCT catch while also allowing more room for our modern nets (100m) to be better set at proper depths.</p>
+  </div>
+</section>
+
+<section id="deploy" class="page">
   <div class="controls">
     <label>Period
       <select id="period">
@@ -488,6 +498,14 @@ async function renderAuto(){
   makeChart('c-moran',{type:'bar',data:{labels:yrs,datasets:[{label:"Moran's I",data:renderAuto[key].map(v=>isFinite(v)?v:null),backgroundColor:'#0b6e8a'}]},options:{maintainAspectRatio:false}});
 }
 
+// ---------- page: depth strata (landing) ----------
+async function renderIntro(){
+  const lab=['0-5','5-10','10-20','20-30'];
+  makeChart('c-intro',{type:'line',data:{labels:lab,datasets:[
+    {label:'Trout',data:[1300,1250,900,650],borderColor:'#5E8FD0',backgroundColor:'#5E8FD0',pointRadius:4,tension:0},
+    {label:'Sucker',data:[850,690,700,550],borderColor:'#6aaa73',backgroundColor:'#6aaa73',pointRadius:4,tension:0}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{position:'right'}},scales:{y:{min:500,max:1300,title:{display:true,text:'Number of fish',font:{size:15}}},x:{title:{display:true,text:'Depth interval (m)',font:{size:15}}}}}});
+}
 // ---------- page: about (dataset list + interactive table) ----------
 const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
 async function renderAbout(){
@@ -528,7 +546,7 @@ $('dt-csv').onclick=()=>{
 };
 
 // ---------- navigation ----------
-const renderers={deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,about:renderAbout};
+const renderers={intro:renderIntro,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,about:renderAbout};
 async function show(page){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===page));
@@ -543,7 +561,7 @@ $('period').onchange=()=>{ $('deploy-year').value='all'; show('deploy'); };
 
 
 ['auto-year','auto-stat','auto-cell'].forEach(i=>$(i).onchange=()=>show('auto'));
-show(renderers[location.hash.slice(1)]?location.hash.slice(1):'deploy');
+show(renderers[location.hash.slice(1)]?location.hash.slice(1):'intro');
 </script>
 </body>
 </html>
