@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root{--ink:#1d2a33;--accent:#0b6e8a;--accent2:#e07b39;--bg:#f2f5f7;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(135deg,#0a3d52,#0b6e8a);color:#fff;padding:14px 24px 0;position:sticky;top:0;z-index:1000;box-shadow:0 2px 6px #0003}
+header h1{margin:0;font-size:1.3rem}
+header p{margin:2px 0 10px;font-size:.85rem;opacity:.85}
+nav{display:flex;flex-wrap:wrap;gap:4px}
+nav button{background:#ffffff1f;color:#fff;border:0;padding:10px 16px;border-radius:6px 6px 0 0;cursor:pointer;font-size:.9rem}
+nav button:hover{background:#ffffff40}
+nav button.active{background:var(--bg);color:var(--accent);font-weight:600}
+main{padding:18px 24px;max-width:1500px;margin:auto}
+.page{display:none}.page.active{display:block}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(420px,1fr))}
+.card{background:var(--card);border-radius:8px;padding:14px;box-shadow:0 1px 4px #0002}
+.card h3{margin:0 0 8px;font-size:1rem;color:var(--accent)}
+.map{height:480px;border-radius:6px}
+.chartbox{position:relative;height:340px}
+.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+.controls select,.controls input{padding:5px;border-radius:4px;border:1px solid #9ab}
+.kpis{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px}
+.kpi{background:var(--card);border-left:5px solid var(--accent);padding:10px 16px;border-radius:6px;box-shadow:0 1px 4px #0002;min-width:150px}
+.kpi b{display:block;font-size:1.5rem}
+.note{font-size:.82rem;color:#566;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
+#status{background:#fff8e1;border:1px solid #f0d58c;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:.88rem}
+#status.err{background:#fde8e8;border-color:#e99}
+.legend{background:#fff;padding:6px 8px;border-radius:4px;font-size:.78rem;line-height:1.4;box-shadow:0 0 4px #0005}
+.legend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <h1>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</h1>
+  <p>Interactive dashboard based on the Yellowstone Lake Distribution Netting story map</p>
+  <nav id="nav">
+    <button data-page="database" class="active">Netting Database</button>
+    <button data-page="deploy">Deployment Analysis</button>
+    <button data-page="model">Predictive Model</button>
+    <button data-page="alt">Alternate Site Suitability</button>
+    <button data-page="auto">Spatial Autocorrelation</button>
+  </nav>
+</header>
+<main>
+<div id="status">Loading data…</div>
+
+<section id="database" class="page active">
+  <div class="kpis" id="kpi-db"></div>
+  <div class="grid">
+    <div class="card"><h3>Deployments by year</h3><div class="chartbox"><canvas id="c-db-year"></canvas></div></div>
+    <div class="card"><h3>Deployments by site (top 25)</h3><div class="chartbox"><canvas id="c-db-site"></canvas></div></div>
+    <div class="card"><h3>Available datasets</h3><table id="t-datasets"></table>
+      <p class="note">Fields detected automatically from the loaded dataset are listed below.</p><div id="fields" class="note"></div></div>
+    <div class="card"><h3>Deployment locations</h3><div id="map-db" class="map"></div></div>
+  </div>
+</section>
+
+<section id="deploy" class="page">
+  <div class="controls">
+    <label>Period
+      <select id="period">
+        <option value="2004-2013">Historic sampling 2004–2013</option>
+        <option value="1976-2009">Historic 1976–2009 (filtered to net deployments)</option>
+        <option value="2010-2019" selected>2010–2019</option>
+        <option value="2020-2025">2020–2025</option>
+      </select></label>
+    <label>Year <select id="deploy-year"></select></label>
+    <label>Depth limit (m) <input id="depthlim" type="number" value="10" min="1" max="100" style="width:70px"></label>
+  </div>
+  <div class="kpis" id="kpi-deploy"></div>
+  <div class="grid">
+    <div class="card"><h3>Deployment map</h3><div id="map-deploy" class="map"></div></div>
+    <div class="card"><h3>Deployment failures by year</h3><div class="chartbox"><canvas id="c-fail-year"></canvas></div></div>
+    <div class="card"><h3>Deployment failures by site</h3><div class="chartbox"><canvas id="c-fail-site"></canvas></div></div>
+    <div class="card"><h3>Nets beyond depth limit by year</h3><div class="chartbox"><canvas id="c-deep-year"></canvas></div></div>
+  </div>
+</section>
+
+<section id="model" class="page">
+  <div class="controls">
+    <label>Map year <select id="model-year"></select></label>
+    <label>Cell size (m) <select id="model-cell"><option>250</option><option selected>500</option><option>1000</option></select></label>
+  </div>
+  <div class="grid">
+    <div class="card"><h3>Percent failure by year (2010–2025)</h3><div class="chartbox"><canvas id="c-model-year"></canvas></div></div>
+    <div class="card"><h3>Raster-style failure surface (grid cells)</h3><div id="map-model" class="map"></div>
+      <p class="note">Each cell shows the observed percent of deployments that failed. Cells with fewer than 2 deployments are omitted.</p></div>
+  </div>
+</section>
+
+<section id="alt" class="page">
+  <div class="controls">
+    <label>Suitability threshold
+      <select id="alt-thr"><option value="0.7">70% success</option><option value="0.8" selected>80% success</option></select></label>
+    <label>Min deployments per cell <input id="alt-min" type="number" value="3" min="1" style="width:60px"></label>
+    <label>Cell size (m) <select id="alt-cell"><option>250</option><option selected>500</option><option>1000</option></select></label>
+  </div>
+  <div class="kpis" id="kpi-alt"></div>
+  <div class="grid">
+    <div class="card"><h3>Suitable vs. unsuitable cells</h3><div id="map-alt" class="map"></div></div>
+    <div class="card"><h3>Top suitable cells</h3><div style="max-height:480px;overflow:auto"><table id="t-alt"></table></div></div>
+  </div>
+</section>
+
+<section id="auto" class="page">
+  <div class="controls">
+    <label>Year <select id="auto-year"></select></label>
+    <label>Statistic <select id="auto-stat"><option value="lisa">Local Moran's I (LISA clusters)</option><option value="gi">Getis-Ord Gi* hot/cold spots</option></select></label>
+    <label>Cell size (m) <select id="auto-cell"><option>500</option><option selected>1000</option><option>2000</option></select></label>
+  </div>
+  <div class="kpis" id="kpi-auto"></div>
+  <div class="grid">
+    <div class="card"><h3>Spatial clusters of deployment failure</h3><div id="map-auto" class="map"></div></div>
+    <div class="card"><h3>Global Moran's I by year</h3><div class="chartbox"><canvas id="c-moran"></canvas></div>
+      <p class="note">Percent failure per grid cell; queen-contiguity weights, permutation pseudo p-values.</p></div>
+  </div>
+</section>
+</main>
+
+<script>
+// ---------- configuration ----------
+const DATASETS = {
+  modern:   {file:'Modern Assessment netting (2020-2025).json', label:'Modern Assessment Netting (2020–2025)', mb:14},
+  combined: {file:'Combined Assessment Netting Dataset (1976-2025).json', label:'Combined Assessment Netting (1976–2025)', mb:99},
+  historic: {file:'Historic Overlap Assessment Sampling (2010-2013).json', label:'Historic Overlap Sampling (2010–2013)', mb:0.07},
+  micro:    {file:'Combined Micromesh Netting Dataset (2023-2025).json', label:'Combined Micromesh Netting (2023–2025)', mb:5.4},
+};
+const cache = {};
+const charts = {};
+const maps = {};
+const $ = id => document.getElementById(id);
+const setStatus = (t, err) => { const s=$('status'); s.style.display=t?'block':'none'; s.textContent=t||''; s.className=err?'err':''; };
+
+// ---------- loading with progress ----------
+async function fetchJSON(file, label) {
+  const res = await fetch(encodeURI(file));
+  if (!res.ok) throw new Error(file+': HTTP '+res.status);
+  const total = +res.headers.get('content-length') || 0;
+  const reader = res.body.getReader(); const chunks=[]; let got=0;
+  for(;;){ const {done,value}=await reader.read(); if(done)break; chunks.push(value); got+=value.length;
+    setStatus(`Loading ${label}… ${(got/1048576).toFixed(1)}${total?' / '+(total/1048576).toFixed(1):''} MB`); }
+  setStatus(`Parsing ${label}…`);
+  await new Promise(r=>setTimeout(r,20));
+  return JSON.parse(await new Blob(chunks).text());
+}
+function toRecords(j){
+  if(Array.isArray(j)) return j;
+  if(j && Array.isArray(j.features)) return j.features.map(f=>Object.assign({}, f.properties, f.geometry&&f.geometry.coordinates?{x:f.geometry.coordinates[0],y:f.geometry.coordinates[1]}:{}));
+  for(const k in j) if(Array.isArray(j[k])) return j[k];
+  return [];
+}
+async function getData(name){
+  if(cache[name]) return cache[name];
+  const d=DATASETS[name];
+  const raw = toRecords(await fetchJSON(d.file, d.label));
+  cache[name] = normalise(raw);
+  setStatus('');
+  return cache[name];
+}
+
+// ---------- schema detection & normalisation ----------
+function utmToLatLon(E,N,zone=12){
+  const a=6378137,f=1/298.257223563,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2);
+  const x=E-500000,M=N/k0,mu=M/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256));
+  const e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const p=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const s=Math.sin(p),c=Math.cos(p),t=Math.tan(p);
+  const C1=ep2*c*c,T1=t*t,N1=a/Math.sqrt(1-e2*s*s),R1=a*(1-e2)/Math.pow(1-e2*s*s,1.5),D=x/(N1*k0);
+  const lat=p-(N1*t/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*ep2)*D**4/24+(61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*D**6/720);
+  const lon=(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep2+24*T1*T1)*D**5/120)/c;
+  return [lat*180/Math.PI, (zone*6-183)+lon*180/Math.PI];
+}
+function findKey(keys, ...res){ for(const re of res){ const k=keys.find(k=>re.test(k)); if(k) return k; } return null; }
+const num = v => { const n=parseFloat(v); return isFinite(n)?n:null; };
+function isTrue(v){ if(typeof v==='boolean')return v; if(v==null)return null; const s=String(v).trim().toLowerCase();
+  if(['true','yes','y','1','failed','fail','failure'].includes(s))return true;
+  if(['false','no','n','0','success','successful','ok','pass'].includes(s))return false; return null; }
+
+function normalise(raw){
+  const keySet=new Set(); for(let i=0;i<Math.min(raw.length,2000);i++) Object.keys(raw[i]).forEach(k=>keySet.add(k));
+  const keys=[...keySet];
+  const kId=findKey(keys,/^activity_?id$/i,/activity/i), kYear=findKey(keys,/^year$/i,/year/i),
+        kSite=findKey(keys,/^site$/i,/^site/i), kDS=findKey(keys,/depth.*start/i,/^depth$/i), kDE=findKey(keys,/depth.*end/i),
+        kFail=findKey(keys,/fail/i,/success/i,/valid/i,/^status$/i),
+        kLat=findKey(keys,/^lat/i), kLon=findKey(keys,/^lon/i);
+  const coordKeys=keys.filter(k=>/easting|northing/i.test(k));
+  const failIsSuccess=kFail&&/success|valid|status/i.test(kFail)&&!/fail/i.test(kFail);
+  const seen=new Map();
+  for(const r of raw){
+    const id=kId?r[kId]:null;
+    if(id!=null && seen.has(id)) continue;
+    let year=kYear?parseInt(r[kYear]):NaN;
+    if(!isFinite(year)&&id){ const m=/_(\d{4})\d{4}/.exec(id); if(m) year=+m[1]; }
+    // easting/northing fields can be swapped, so classify by magnitude
+    let E=null,N=null;
+    for(const k of coordKeys){ const v=num(r[k]); if(v==null)continue; if(v>1e6&&N==null)N=v; else if(v<1e6&&v>1e5&&E==null)E=v; }
+    let lat=kLat?num(r[kLat]):null, lon=kLon?num(r[kLon]):null;
+    if((lat==null||lon==null)&&E!=null&&N!=null) [lat,lon]=utmToLatLon(E,N);
+    const ds=kDS?num(r[kDS]):null, de=kDE?num(r[kDE]):null;
+    const depth=Math.max(ds??-1,de??-1);
+    let fail=null;
+    if(kFail){ const b=isTrue(r[kFail]); if(b!=null) fail=failIsSuccess?!b:b; }
+    const rec={id,year:isFinite(year)?year:null,site:kSite?String(r[kSite]):'?',depth:depth>=0?depth:null,lat,lon,E,N,fail};
+    seen.set(id!=null?id:Symbol(),rec);
+  }
+  const deployments=[...seen.values()];
+  return {deployments, fields:{id:kId,year:kYear,site:kSite,depthStart:kDS,depthEnd:kDE,failure:kFail,lat:kLat,lon:kLon,coords:coordKeys,all:keys}, rawCount:raw.length};
+}
+
+// A deployment fails when a failure flag says so; with no flag, a net set deeper than the limit counts as off-target.
+function isFailure(d, limit){ return d.fail!=null ? d.fail : (d.depth!=null && d.depth>limit); }
+
+// ---------- helpers ----------
+const range = (a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
+function group(arr,keyFn){ const m=new Map(); for(const x of arr){const k=keyFn(x); if(!m.has(k))m.set(k,[]); m.get(k).push(x);} return m; }
+function makeChart(id,cfg){ if(charts[id])charts[id].destroy(); charts[id]=new Chart($(id),cfg); }
+function getMap(id){
+  if(maps[id]) return maps[id];
+  const m=L.map(id).setView([44.45,-110.37],10);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri World Imagery',maxZoom:17}).addTo(m);
+  m.layer=L.layerGroup().addTo(m); maps[id]=m; return m;
+}
+function legend(map,html){ if(map.lg)map.removeControl(map.lg); map.lg=L.control({position:'bottomright'}); map.lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML=html;return d;}; map.lg.addTo(map); }
+function kpi(id,items){ $(id).innerHTML=items.map(([l,v])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join(''); }
+const pct = x => (x*100).toFixed(1)+'%';
+const colorRamp = p => `rgb(${Math.round(60+195*p)},${Math.round(180-120*p)},70)`;
+function fitTo(map,pts){ if(pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.1)); }
+
+function gridCells(deps,size,limit){
+  const cells=new Map();
+  for(const d of deps){ if(d.lat==null)continue;
+    const E=d.E!=null?d.E:d.lon*111320*Math.cos(d.lat*Math.PI/180), N=d.N!=null?d.N:d.lat*110540;
+    const i=Math.floor(E/size), j=Math.floor(N/size), k=i+','+j;
+    let c=cells.get(k); if(!c){c={i,j,n:0,f:0,lat:0,lon:0,sizeM:size};cells.set(k,c);}
+    c.n++; c.f+=isFailure(d,limit)?1:0; c.lat+=d.lat; c.lon+=d.lon;
+  }
+  return [...cells.values()].map(c=>({...c,lat:c.lat/c.n,lon:c.lon/c.n,rate:c.f/c.n}));
+}
+function cellRect(c){
+  const dLat=c.sizeM/110540/2, dLon=c.sizeM/(111320*Math.cos(c.lat*Math.PI/180))/2;
+  return [[c.lat-dLat,c.lon-dLon],[c.lat+dLat,c.lon+dLon]];
+}
+
+// ---------- page: database ----------
+async function renderDatabase(){
+  const ds=await getData('modern');
+  const deps=ds.deployments, yrs=[...new Set(deps.map(d=>d.year).filter(Boolean))].sort();
+  kpi('kpi-db',[['Deployments (Modern set)',deps.length.toLocaleString()],['Sites',new Set(deps.map(d=>d.site)).size],['Years',yrs.length?yrs[0]+'–'+yrs[yrs.length-1]:'n/a'],['Raw records',ds.rawCount.toLocaleString()]]);
+  const byYear=group(deps,d=>d.year);
+  makeChart('c-db-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Deployments',data:yrs.map(y=>byYear.get(y).length),backgroundColor:'#0b6e8a'}]},options:{maintainAspectRatio:false}});
+  const bySite=[...group(deps,d=>d.site)].sort((a,b)=>b[1].length-a[1].length).slice(0,25);
+  makeChart('c-db-site',{type:'bar',data:{labels:bySite.map(s=>s[0]),datasets:[{label:'Deployments',data:bySite.map(s=>s[1].length),backgroundColor:'#e07b39'}]},options:{maintainAspectRatio:false}});
+  $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th></tr>'+Object.values(DATASETS).map(d=>`<tr><td>${d.label}</td><td><a href="${encodeURI(d.file)}">${d.file}</a></td><td>${d.mb}</td></tr>`).join('');
+  const f=ds.fields;
+  $('fields').innerHTML=`<b>Detected:</b> id=${f.id}, year=${f.year}, site=${f.site}, depth=${f.depthStart||''}/${f.depthEnd||''}, failure flag=${f.failure||'none (depth beyond limit used instead)'}, coordinates=${f.lat?f.lat+'/'+f.lon:f.coords.join(', ')}<br><b>All fields:</b> ${f.all.join(', ')}`;
+  const m=getMap('map-db'); m.layer.clearLayers(); const pts=[];
+  for(const d of deps){ if(d.lat==null)continue; pts.push([d.lat,d.lon]); L.circleMarker([d.lat,d.lon],{radius:3,color:'#0b6e8a',weight:1,fillOpacity:.6}).bindTooltip(`${d.site} ${d.year||''}`).addTo(m.layer); }
+  fitTo(m,pts);
+}
+
+// ---------- page: deployment analysis ----------
+async function renderDeploy(){
+  const [y0,y1]=$('period').value.split('-').map(Number); const limit=+$('depthlim').value;
+  const ds=await getData(y0<2020?'combined':'modern');
+  const deps=ds.deployments.filter(d=>d.year>=y0&&d.year<=y1);
+  const yrs=range(y0,y1).filter(y=>deps.some(d=>d.year===y));
+  const sel=$('deploy-year'); const cur=sel.value;
+  sel.innerHTML='<option value="all">All years</option>'+yrs.map(y=>`<option>${y}</option>`).join(''); if(yrs.map(String).includes(cur))sel.value=cur;
+  const shown=sel.value==='all'?deps:deps.filter(d=>d.year==sel.value);
+  const fails=shown.filter(d=>isFailure(d,limit)), deep=shown.filter(d=>d.depth!=null&&d.depth>limit);
+  kpi('kpi-deploy',[['Deployments',shown.length.toLocaleString()],['Sites',new Set(shown.map(d=>d.site)).size],['Failures',fails.length.toLocaleString()],['Percent failure',shown.length?pct(fails.length/shown.length):'–'],[`Nets beyond ${limit} m`,deep.length.toLocaleString()]]);
+  const m=getMap('map-deploy'); m.layer.clearLayers(); const pts=[];
+  for(const d of shown){ if(d.lat==null)continue; const bad=isFailure(d,limit); pts.push([d.lat,d.lon]);
+    L.circleMarker([d.lat,d.lon],{radius:4,color:bad?'#d33':'#2a9d4a',weight:1,fillOpacity:.7}).bindTooltip(`${d.site} ${d.year||''}${d.depth!=null?' – '+d.depth+' m':''}`).addTo(m.layer); }
+  fitTo(m,pts); legend(m,'<i style="background:#2a9d4a"></i>Success<br><i style="background:#d33"></i>Failure / off-target');
+  const byY=group(deps,d=>d.year);
+  makeChart('c-fail-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Failures',data:yrs.map(y=>byY.get(y).filter(d=>isFailure(d,limit)).length),backgroundColor:'#d33'},{label:'Deployments',data:yrs.map(y=>byY.get(y).length),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false}});
+  const bySite=[...group(shown,d=>d.site)].map(([s,a])=>[s,a.filter(d=>isFailure(d,limit)).length,a.length]).sort((a,b)=>b[1]-a[1]).slice(0,25);
+  makeChart('c-fail-site',{type:'bar',data:{labels:bySite.map(s=>s[0]),datasets:[{label:'Failures',data:bySite.map(s=>s[1]),backgroundColor:'#d33'},{label:'Deployments',data:bySite.map(s=>s[2]),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false}});
+  makeChart('c-deep-year',{type:'bar',data:{labels:yrs,datasets:[{label:`Nets deeper than ${limit} m`,data:yrs.map(y=>byY.get(y).filter(d=>d.depth!=null&&d.depth>limit).length),backgroundColor:'#e07b39'}]},options:{maintainAspectRatio:false}});
+}
+
+// ---------- page: predictive model ----------
+async function renderModel(){
+  const ds=await getData('combined'); const limit=10;
+  const deps=ds.deployments.filter(d=>d.year>=2010&&d.year<=2025);
+  const yrs=range(2010,2025).filter(y=>deps.some(d=>d.year===y));
+  const byY=group(deps,d=>d.year);
+  makeChart('c-model-year',{type:'line',data:{labels:yrs,datasets:[{label:'% failure',data:yrs.map(y=>100*byY.get(y).filter(d=>isFailure(d,limit)).length/byY.get(y).length),borderColor:'#d33333',backgroundColor:'#d33333',tension:.2}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,title:{display:true,text:'% failure'}}}}});
+  const sel=$('model-year'); const cur=sel.value;
+  sel.innerHTML='<option value="all">All years</option>'+yrs.map(y=>`<option>${y}</option>`).join(''); if(yrs.map(String).includes(cur))sel.value=cur;
+  const sub=sel.value==='all'?deps:deps.filter(d=>d.year==sel.value);
+  const cells=gridCells(sub,+$('model-cell').value,limit).filter(c=>c.n>=2);
+  const m=getMap('map-model'); m.layer.clearLayers(); const pts=[];
+  for(const c of cells){ const r=cellRect(c); pts.push(...r);
+    L.rectangle(r,{weight:0,fillColor:colorRamp(c.rate),fillOpacity:.65}).bindTooltip(`${pct(c.rate)} failure (${c.f}/${c.n})`).addTo(m.layer); }
+  fitTo(m,pts); legend(m,'<b>% failure</b><br><i style="background:'+colorRamp(0)+'"></i>0%<br><i style="background:'+colorRamp(.5)+'"></i>50%<br><i style="background:'+colorRamp(1)+'"></i>100%');
+}
+
+// ---------- page: alternate site suitability ----------
+async function renderAlt(){
+  const ds=await getData('modern'); const limit=10, thr=+$('alt-thr').value, minN=+$('alt-min').value;
+  const cells=gridCells(ds.deployments,+$('alt-cell').value,limit).filter(c=>c.n>=minN);
+  const ok=cells.filter(c=>1-c.rate>=thr);
+  kpi('kpi-alt',[['Cells evaluated',cells.length],[`Cells ≥ ${Math.round(thr*100)}% success`,ok.length],['Share suitable',cells.length?pct(ok.length/cells.length):'–']]);
+  const m=getMap('map-alt'); m.layer.clearLayers(); const pts=[];
+  for(const c of cells){ const good=1-c.rate>=thr, r=cellRect(c); pts.push(...r);
+    L.rectangle(r,{weight:1,color:good?'#1a8f3c':'#c33',fillColor:good?'#2ecc71':'#e74c3c',fillOpacity:.45}).bindTooltip(`${pct(1-c.rate)} success (${c.n-c.f}/${c.n})`).addTo(m.layer); }
+  fitTo(m,pts); legend(m,'<i style="background:#2ecc71"></i>Suitable<br><i style="background:#e74c3c"></i>Below threshold');
+  const top=ok.sort((a,b)=>(a.rate-b.rate)||(b.n-a.n)).slice(0,50);
+  $('t-alt').innerHTML='<tr><th>Lat</th><th>Lon</th><th>Deployments</th><th>Success</th></tr>'+top.map(c=>`<tr><td>${c.lat.toFixed(4)}</td><td>${c.lon.toFixed(4)}</td><td>${c.n}</td><td>${pct(1-c.rate)}</td></tr>`).join('');
+}
+
+// ---------- page: spatial autocorrelation ----------
+function neighbours(cells){
+  const idx=new Map(cells.map((c,n)=>[c.i+','+c.j,n]));
+  return cells.map(c=>{ const nb=[]; for(let di=-1;di<=1;di++)for(let dj=-1;dj<=1;dj++){ if(!di&&!dj)continue; const k=idx.get((c.i+di)+','+(c.j+dj)); if(k!=null)nb.push(k);} return nb; });
+}
+function moran(x,nb,perms=199){
+  const n=x.length, mean=x.reduce((a,b)=>a+b,0)/n, z=x.map(v=>v-mean), s2=z.reduce((a,b)=>a+b*b,0);
+  if(!s2||n<4) return {I:NaN,p:NaN};
+  const stat=zz=>{ let num=0,W=0; for(let i=0;i<n;i++){ const w=nb[i].length; if(!w)continue; let s=0; for(const j of nb[i])s+=zz[j]; num+=zz[i]*s/w; W+=1; } return W?(n/W)*num/s2:NaN; };
+  const I=stat(z); let ge=0; const zz=z.slice();
+  for(let p=0;p<perms;p++){ for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[zz[i],zz[j]]=[zz[j],zz[i]];} if(stat(zz)>=I)ge++; }
+  return {I,p:(ge+1)/(perms+1)};
+}
+function lisa(x,nb,perms=99){
+  const n=x.length, mean=x.reduce((a,b)=>a+b,0)/n, z=x.map(v=>v-mean), m2=z.reduce((a,b)=>a+b*b,0)/n;
+  return z.map((zi,i)=>{
+    if(!nb[i].length||!m2)return {cls:'NS'};
+    const lag=nb[i].reduce((s,j)=>s+z[j],0)/nb[i].length, Ii=zi*lag/m2;
+    let ge=0; const k=nb[i].length;
+    for(let p=0;p<perms;p++){ let s=0; for(let q=0;q<k;q++)s+=z[Math.floor(Math.random()*n)]; if(zi*(s/k)/m2>=Ii)ge++; }
+    const pv=(ge+1)/(perms+1), sig=Math.min(pv,1-pv+1/(perms+1))<0.05;
+    const cls=!sig?'NS':zi>0&&lag>0?'HH':zi<0&&lag<0?'LL':zi>0?'HL':'LH';
+    return {cls,Ii};
+  });
+}
+function gistar(x,nb){
+  const n=x.length, mean=x.reduce((a,b)=>a+b,0)/n, S=Math.sqrt(x.reduce((a,b)=>a+b*b,0)/n-mean*mean);
+  return x.map((_,i)=>{ const set=[i,...nb[i]], W=set.length; const sum=set.reduce((s,j)=>s+x[j],0);
+    const den=S*Math.sqrt((n*W-W*W)/(n-1)); return den?(sum-mean*W)/den:0; });
+}
+const LISA_COL={HH:'#d7191c',LL:'#2c7bb6',HL:'#fdae61',LH:'#abd9e9',NS:'#bbbbbb'};
+const LISA_NAME={HH:'High–High',LL:'Low–Low',HL:'High–Low',LH:'Low–High',NS:'Not significant'};
+const giCol=g=>g>=2.58?'#b2182b':g>=1.96?'#ef8a62':g>=1.65?'#fddbc7':g<=-2.58?'#2166ac':g<=-1.96?'#67a9cf':g<=-1.65?'#d1e5f0':'#cccccc';
+const cellsForYear=(deps,y,size)=>gridCells(deps.filter(d=>d.year==y),size,10).filter(c=>c.n>=2);
+
+async function renderAuto(){
+  const ds=await getData('combined'); const deps=ds.deployments.filter(d=>d.year>=2010);
+  const yrs=[...new Set(deps.map(d=>d.year))].sort();
+  const sel=$('auto-year'); const cur=sel.value;
+  if(!sel.options.length){ sel.innerHTML=yrs.map(y=>`<option>${y}</option>`).join(''); sel.value=yrs.includes(2025)?'2025':yrs[yrs.length-1]; }
+  else if(yrs.map(String).includes(cur)) sel.value=cur;
+  const size=+$('auto-cell').value, y=sel.value;
+  const cells=cellsForYear(deps,y,size), nb=neighbours(cells), x=cells.map(c=>c.rate);
+  const g=moran(x,nb);
+  const m=getMap('map-auto'); m.layer.clearLayers(); const pts=[];
+  const counts={}; let legendHtml;
+  if($('auto-stat').value==='lisa'){
+    const res=lisa(x,nb); legendHtml='<b>LISA</b><br>'+Object.entries(LISA_COL).map(([k,c])=>`<i style="background:${c}"></i>${LISA_NAME[k]}`).join('<br>');
+    cells.forEach((c,i)=>{ const k=res[i].cls; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:LISA_COL[k],fillOpacity:.7}).bindTooltip(`${LISA_NAME[k]} – ${pct(c.rate)} failure (n=${c.n})`).addTo(m.layer); });
+  } else {
+    const res=gistar(x,nb); legendHtml='<b>Gi* z-score</b><br><i style="background:#b2182b"></i>Hot 99%<br><i style="background:#ef8a62"></i>Hot 95%<br><i style="background:#fddbc7"></i>Hot 90%<br><i style="background:#ccc"></i>Not significant<br><i style="background:#d1e5f0"></i>Cold 90%<br><i style="background:#67a9cf"></i>Cold 95%<br><i style="background:#2166ac"></i>Cold 99%';
+    cells.forEach((c,i)=>{ const k=res[i]>=1.65?'Hot':res[i]<=-1.65?'Cold':'NS'; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:giCol(res[i]),fillOpacity:.7}).bindTooltip(`Gi* z=${res[i].toFixed(2)} – ${pct(c.rate)} failure (n=${c.n})`).addTo(m.layer); });
+  }
+  fitTo(m,pts); legend(m,legendHtml);
+  kpi('kpi-auto',[['Year',y],['Cells',cells.length],["Moran's I",isFinite(g.I)?g.I.toFixed(3):'n/a'],['Pseudo p-value',isFinite(g.p)?g.p.toFixed(3):'n/a'],...Object.entries(counts).map(([k,v])=>[LISA_NAME[k]||k,v])]);
+  const key='moran'+size;
+  if(!renderAuto[key]) renderAuto[key]=yrs.map(yr=>{ const cc=cellsForYear(deps,yr,size); return moran(cc.map(c=>c.rate),neighbours(cc),99).I; });
+  makeChart('c-moran',{type:'bar',data:{labels:yrs,datasets:[{label:"Moran's I",data:renderAuto[key].map(v=>isFinite(v)?v:null),backgroundColor:'#0b6e8a'}]},options:{maintainAspectRatio:false}});
+}
+
+// ---------- navigation ----------
+const renderers={database:renderDatabase,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto};
+async function show(page){
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===page));
+  try{ await renderers[page](); setStatus(''); }
+  catch(e){ console.error(e); setStatus('Could not render this page: '+e.message+'. Serve the JSON files from the same folder as index.html (e.g. GitHub Pages).',true); }
+  Object.values(maps).forEach(m=>m.invalidateSize());
+  if(location.hash!=='#'+page) history.replaceState(null,'','#'+page);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.page));
+$('period').onchange=()=>{ $('deploy-year').value='all'; show('deploy'); };
+['deploy-year','depthlim'].forEach(i=>$(i).onchange=()=>show('deploy'));
+['model-year','model-cell'].forEach(i=>$(i).onchange=()=>show('model'));
+['alt-thr','alt-min','alt-cell'].forEach(i=>$(i).onchange=()=>show('alt'));
+['auto-year','auto-stat','auto-cell'].forEach(i=>$(i).onchange=()=>show('auto'));
+show(renderers[location.hash.slice(1)]?location.hash.slice(1):'database');
+</script>
+</body>
+</html>
