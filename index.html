@@ -39,6 +39,7 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 #status{background:#fff8e1;border:1px solid #f0d58c;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:.88rem}
 #status.err{background:#fde8e8;border-color:#e99}
 .pop{max-height:260px;overflow:auto;font-size:.78rem}.pop table{margin-top:4px}.pop th{white-space:nowrap;color:#566;font-weight:600}.pop td{word-break:break-word}
+.swlabel{position:absolute;top:12px;z-index:1000;background:#000a;color:#fff;padding:3px 8px;border-radius:4px;font-size:.8rem}
 .legend{background:#fff;padding:6px 8px;border-radius:4px;font-size:.78rem;line-height:1.4;box-shadow:0 0 4px #0005}
 .legend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:middle}
 </style>
@@ -103,17 +104,14 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 </section>
 
 <section id="alt" class="page">
-  <div class="controls">
-    <label>Suitability threshold
-      <select id="alt-thr"><option value="0.7">70% success</option><option value="0.8" selected>80% success</option></select></label>
-    <label>Min deployments per cell <input id="alt-min" type="number" value="3" min="1" style="width:60px"></label>
-    <label>Cell size (m) <select id="alt-cell"><option>250</option><option selected>500</option><option>1000</option></select></label>
-  </div>
-  <div class="kpis" id="kpi-alt"></div>
-  <div class="grid">
-    <div class="card wide"><h3>Site suitability (story map layers)</h3><div id="map-alt" class="map"></div>
-      <p class="note">Story map tile layers for the selected success threshold, plus site locations. Toggle the data-derived grid cells (from the repo data) in the layer control.</p></div>
-    <div class="card"><h3>Top suitable cells</h3><div style="max-height:480px;overflow:auto"><table id="t-alt"></table></div></div>
+  <div class="card wide">
+    <h3>Alternate Site Suitability – 70% (left) vs 80% (right) success models</h3>
+    <div style="position:relative">
+      <div id="map-alt" class="map"></div>
+      <input id="swipe" type="range" min="0" max="100" value="50" title="Drag to swipe" style="position:absolute;left:0;right:0;bottom:22px;width:60%;margin:auto;z-index:1000">
+      <div class="swlabel" style="left:12px">70% model</div><div class="swlabel" style="right:12px">80% model</div>
+    </div>
+    <p class="note">Blue areas are predicted suitable locations. Drag the slider to compare the 70% and 80% models (suitability appears in the South Arm and South East Arm). Site locations can be toggled in the layer control.</p>
   </div>
 </section>
 
@@ -371,22 +369,28 @@ function drawNets(m,nets,fit){
 }
 // ---------- page: alternate site suitability ----------
 async function renderAlt(){
-  const ds=await getData('modern'); const limit=10, thr=+$('alt-thr').value, minN=+$('alt-min').value;
-  const cells=gridCells(ds.deployments.filter(isShallow),+$('alt-cell').value,limit).filter(c=>c.n>=minN);
-  const ok=cells.filter(c=>1-c.rate>=thr);
-  kpi('kpi-alt',[['Cells evaluated',cells.length],[`Cells ≥ ${Math.round(thr*100)}% success`,ok.length],['Share suitable',cells.length?pct(ok.length/cells.length):'–']]);
-  const m=getMap('map-alt'); m.layer.clearLayers(); const pts=[];
-  if(m.tile)m.removeLayer(m.tile);
-  m.tile=L.tileLayer(TILES+'/Site_Suitability_'+(thr>=.8?'80':'70')+'__WTL1/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:17,opacity:.85}).addTo(m);
-  if(!m.ctl){ m.ctl=L.control.layers(null,{'Grid cells (repo data)':m.layer},{collapsed:false}).addTo(m); m.removeLayer(m.layer); }
-  if(!m.sitesL){ m.sitesL=L.layerGroup().addTo(m); svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1}),onEachFeature:(f,l)=>l.bindPopup(()=>tableHtml('Site location',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.sitesL)).catch(()=>{}); m.ctl.addOverlay(m.sitesL,'Site Locations'); }
-  for(const c of cells){ const good=1-c.rate>=thr, r=cellRect(c); pts.push(...r);
-    L.rectangle(r,{weight:1,color:good?'#1a8f3c':'#c33',fillColor:good?'#2ecc71':'#e74c3c',fillOpacity:.45}).bindTooltip(`${pct(1-c.rate)} success (${c.n-c.f}/${c.n})`).bindPopup(cellPopup(c)).addTo(m.layer); }
-  fitTo(m,pts); legend(m,'<i style="background:#2ecc71"></i>Suitable<br><i style="background:#e74c3c"></i>Below threshold');
-  const top=ok.sort((a,b)=>(a.rate-b.rate)||(b.n-a.n)).slice(0,50);
-  $('t-alt').innerHTML='<tr><th>Lat</th><th>Lon</th><th>Deployments</th><th>Success</th></tr>'+top.map(c=>`<tr><td>${c.lat.toFixed(4)}</td><td>${c.lon.toFixed(4)}</td><td>${c.n}</td><td>${pct(1-c.rate)}</td></tr>`).join('');
+  let m=maps['map-alt'];
+  if(!m){
+    m=L.map('map-alt',{maxZoom:16}).setView([44.38,-110.35],10); maps['map-alt']=m;
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{attribution:'Esri World Imagery',maxZoom:16}).addTo(m);
+    const opt={maxNativeZoom:16,maxZoom:16,minZoom:9};
+    m.l70=L.tileLayer(TILES+'/Site_Suitability_70__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
+    m.l80=L.tileLayer(TILES+'/Site_Suitability_80__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
+    m.sitesL=L.layerGroup();
+    L.control.layers(null,{'Site Locations':m.sitesL},{collapsed:false}).addTo(m);
+    svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1}),onEachFeature:(f,l)=>l.bindPopup(()=>tableHtml('Site location',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.sitesL)).catch(()=>{});
+    const clip=()=>{
+      const size=m.getSize(), nw=m.containerPointToLayerPoint([0,0]), se=m.containerPointToLayerPoint(size);
+      const x=nw.x+size.x*$('swipe').value/100;
+      if(m.l70.getContainer())m.l70.getContainer().style.clip=`rect(${nw.y}px,${x}px,${se.y}px,${nw.x}px)`;
+      if(m.l80.getContainer())m.l80.getContainer().style.clip=`rect(${nw.y}px,${se.x}px,${se.y}px,${x}px)`;
+    };
+    m.clip=clip; ['move','zoom','resize','layeradd'].forEach(ev=>m.on(ev,clip)); m.l70.on('tileload',clip); m.l80.on('tileload',clip);
+    $('swipe').addEventListener('input',clip);
+    legend(m,'<b>Suitability</b><br><i style="background:#0070ff"></i>Predicted suitable site<br>Left of slider: 70% model<br>Right of slider: 80% model');
+  }
+  m.invalidateSize(); m.clip();
 }
-
 // ---------- page: spatial autocorrelation ----------
 function neighbours(cells){
   const idx=new Map(cells.map((c,n)=>[c.i+','+c.j,n]));
@@ -461,7 +465,7 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.
 $('period').onchange=()=>{ $('deploy-year').value='all'; show('deploy'); };
 ['deploy-year','depthlim'].forEach(i=>$(i).onchange=()=>show('deploy'));
 ['model-year','model-cell'].forEach(i=>$(i).onchange=()=>show('model'));
-['alt-thr','alt-min','alt-cell'].forEach(i=>$(i).onchange=()=>show('alt'));
+
 ['auto-year','auto-stat','auto-cell'].forEach(i=>$(i).onchange=()=>show('auto'));
 show(renderers[location.hash.slice(1)]?location.hash.slice(1):'database');
 </script>
