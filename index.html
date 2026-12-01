@@ -38,6 +38,7 @@ table{border-collapse:collapse;width:100%;font-size:.85rem}
 th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 #status{background:#fff8e1;border:1px solid #f0d58c;padding:8px 12px;border-radius:6px;margin-bottom:12px;font-size:.88rem}
 #status.err{background:#fde8e8;border-color:#e99}
+.pop{max-height:260px;overflow:auto;font-size:.78rem}.pop table{margin-top:4px}.pop th{white-space:nowrap;color:#566;font-weight:600}.pop td{word-break:break-word}
 .legend{background:#fff;padding:6px 8px;border-radius:4px;font-size:.78rem;line-height:1.4;box-shadow:0 0 4px #0005}
 .legend i{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:middle}
 </style>
@@ -215,7 +216,7 @@ function normalise(raw){
     let fail=null;
     if(kFail){ const b=isTrue(r[kFail]); if(b!=null) fail=failIsSuccess?!b:b; }
     const strata=r.depthstrata==null?'':String(r.depthstrata).toUpperCase();
-    const rec={id,year:isFinite(year)?year:null,site:kSite?String(r[kSite]):'?',depth:depth>=0?depth:null,lat,lon,E,N,fail,strata};
+    const rec={id,year:isFinite(year)?year:null,site:kSite?String(r[kSite]):'?',depth:depth>=0?depth:null,lat,lon,E,N,fail,strata,raw:r};
     seen.set(id!=null?id:Symbol(),rec);
   }
   const deployments=[...seen.values()];
@@ -238,6 +239,20 @@ function getMap(id){
   m.layer=L.layerGroup().addTo(m); maps[id]=m; return m;
 }
 function legend(map,html){ if(map.lg)map.removeControl(map.lg); map.lg=L.control({position:'bottomright'}); map.lg.onAdd=()=>{const d=L.DomUtil.create('div','legend');d.innerHTML=html;return d;}; map.lg.addTo(map); }
+// ---------- popups / metadata ----------
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function tableHtml(title,obj,extra=''){
+  const rows=Object.entries(obj).filter(([k,v])=>v!==null&&v!==undefined&&v!=='').map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('');
+  return `<div class="pop"><b>${esc(title)}</b>${extra}<table>${rows}</table></div>`;
+}
+let LAKE=null;
+fetch('yellowstone_lake.geojson').then(r=>r.json()).then(j=>{LAKE=j.geometry.type==='Polygon'?[j.geometry.coordinates]:j.geometry.coordinates;}).catch(()=>{});
+function inRing(x,y,r){ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){ const [xi,yi]=r[i],[xj,yj]=r[j]; if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c; } return c; }
+function inLake(lat,lon){ if(!LAKE||lat==null)return null; return LAKE.some(p=>inRing(lon,lat,p[0])&&!p.slice(1).some(h=>inRing(lon,lat,h))); }
+function lakeFlag(lat,lon){ const i=inLake(lat,lon); return i===false?'<div style="color:#c00;font-weight:600">⚠ Plotted outside Yellowstone Lake – check coordinates</div>':''; }
+function depPopup(d){
+  return ()=>tableHtml(`Site ${d.site} – ${d.year||''}`,{'Activity ID':d.id,Strata:d.strata,'Max depth (m)':d.depth,'Failure (depth > limit)':d.depth==null?'':isFailure(d,+($('depthlim')||{value:10}).value)?'Yes':'No',Latitude:d.lat?.toFixed(5),Longitude:d.lon?.toFixed(5),...d.raw},lakeFlag(d.lat,d.lon));
+}
 function kpi(id,items){ $(id).innerHTML=items.map(([l,v])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join(''); }
 const pct = x => (x*100).toFixed(1)+'%';
 const colorRamp = p => `rgb(${Math.round(60+195*p)},${Math.round(180-120*p)},70)`;
@@ -253,6 +268,7 @@ function gridCells(deps,size,limit){
   }
   return [...cells.values()].map(c=>({...c,lat:c.lat/c.n,lon:c.lon/c.n,rate:c.f/c.n}));
 }
+function cellPopup(c,extra={}){ return ()=>tableHtml("Grid cell",{"Centre latitude":c.lat.toFixed(5),"Centre longitude":c.lon.toFixed(5),"Cell size (m)":c.sizeM,Deployments:c.n,Failures:c.f,"Percent failure":pct(c.rate),"Percent success":pct(1-c.rate),...extra},lakeFlag(c.lat,c.lon)); }
 function cellRect(c){
   const dLat=c.sizeM/110540/2, dLon=c.sizeM/(111320*Math.cos(c.lat*Math.PI/180))/2;
   return [[c.lat-dLat,c.lon-dLon],[c.lat+dLat,c.lon+dLon]];
@@ -271,7 +287,7 @@ async function renderDatabase(){
   const f=ds.fields;
   $('fields').innerHTML=`<b>Detected:</b> id=${f.id}, year=${f.year}, site=${f.site}, depth=${f.depthStart||''}/${f.depthEnd||''}, failure flag=${f.failure||'none (depth beyond limit used instead)'}, coordinates=${f.lat?f.lat+'/'+f.lon:f.coords.join(', ')}<br><b>All fields:</b> ${f.all.join(', ')}`;
   const m=getMap('map-db'); m.layer.clearLayers(); const pts=[];
-  for(const d of deps){ if(d.lat==null)continue; pts.push([d.lat,d.lon]); L.circleMarker([d.lat,d.lon],{radius:3,color:'#0b6e8a',weight:1,fillOpacity:.6}).bindTooltip(`${d.site} ${d.year||''}`).addTo(m.layer); }
+  for(const d of deps){ if(d.lat==null)continue; pts.push([d.lat,d.lon]); L.circleMarker([d.lat,d.lon],{radius:3,color:'#0b6e8a',weight:1,fillOpacity:.6}).bindTooltip(`${d.site} ${d.year||''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
   fitTo(m,pts);
 }
 
@@ -288,7 +304,7 @@ async function renderDeploy(){
   kpi('kpi-deploy',[['Deployments',shown.length.toLocaleString()],['Sites',new Set(shown.map(d=>d.site)).size],['Failures',fails.length.toLocaleString()],['Percent failure',shown.length?pct(fails.length/shown.length):'–'],[`Nets beyond ${limit} m`,deep.length.toLocaleString()]]);
   const m=getMap('map-deploy'); m.layer.clearLayers(); const pts=[];
   for(const d of shown){ if(d.lat==null)continue; const bad=isFailure(d,limit); pts.push([d.lat,d.lon]);
-    L.circleMarker([d.lat,d.lon],{radius:4,color:bad?'#d33':'#2a9d4a',weight:1,fillOpacity:.7}).bindTooltip(`${d.site} ${d.year||''}${d.depth!=null?' – '+d.depth+' m':''}`).addTo(m.layer); }
+    L.circleMarker([d.lat,d.lon],{radius:4,color:bad?'#d33':'#2a9d4a',weight:1,fillOpacity:.7}).bindTooltip(`${d.site} ${d.year||''}${d.depth!=null?' – '+d.depth+' m':''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
   fitTo(m,pts); legend(m,'<i style="background:#2a9d4a"></i>Success<br><i style="background:#d33"></i>Failure / off-target');
   const byY=group(deps,d=>d.year);
   makeChart('c-fail-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Failures',data:yrs.map(y=>byY.get(y).filter(d=>isFailure(d,limit)).length),backgroundColor:'#d33'},{label:'Deployments',data:yrs.map(y=>byY.get(y).length),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false}});
@@ -327,14 +343,14 @@ async function renderModel(){
   const cur=sel.value; const ny=[...new Set(nets.features.map(f=>f.properties.year))].sort();
   sel.innerHTML='<option value="all">All years</option>'+ny.map(y=>`<option>${y}</option>`).join(''); if(ny.map(String).includes(cur))sel.value=cur;
   sel.onchange=()=>drawNets(m,nets);
-  m.sites.clearLayers(); L.geoJSON(sites,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:'#fff',weight:1,fillColor:SITE_COL[String(f.properties.Type).toLowerCase()]||'#888',fillOpacity:1}),onEachFeature:(f,l)=>l.bindTooltip('Site ('+f.properties.Type+')')}).addTo(m.sites);
-  m.bad.clearLayers(); L.geoJSON(bad,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:9,color:'#fc0',weight:3,fillColor:'#000',fillOpacity:.85}),onEachFeature:(f,l)=>l.bindTooltip('Top-5 failure site')}).addTo(m.bad);
+  m.sites.clearLayers(); L.geoJSON(sites,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:'#fff',weight:1,fillColor:SITE_COL[String(f.properties.Type).toLowerCase()]||'#888',fillOpacity:1}),onEachFeature:(f,l)=>l.bindTooltip('Site ('+f.properties.Type+')').bindPopup(()=>tableHtml('Site location',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.sites);
+  m.bad.clearLayers(); L.geoJSON(bad,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:9,color:'#fc0',weight:3,fillColor:'#000',fillOpacity:.85}),onEachFeature:(f,l)=>l.bindTooltip('Top-5 failure site').bindPopup(()=>tableHtml('Bad site (top 5 failures)',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.bad);
   drawNets(m,nets,true);
 }
 function drawNets(m,nets,fit){
   const y=$('model-year').value; m.nets.clearLayers();
   const feats=nets.features.filter(f=>y==='all'||f.properties.year==y);
-  const g=L.geoJSON({type:'FeatureCollection',features:feats},{style:f=>y==='all'?{color:'#000',weight:2}:{color:f.properties.fail_stratum?'#e31a1c':'#000',weight:3},onEachFeature:(f,l)=>l.bindTooltip(`Site ${f.properties.site}, ${f.properties.year} – depth ${f.properties.depthstart}–${f.properties.depthend} m – ${f.properties.fail_stratum?'FAIL':'success'}`)}).addTo(m.nets);
+  const g=L.geoJSON({type:'FeatureCollection',features:feats},{style:f=>y==='all'?{color:'#000',weight:2}:{color:f.properties.fail_stratum?'#e31a1c':'#000',weight:3},onEachFeature:(f,l)=>l.bindTooltip(`Site ${f.properties.site}, ${f.properties.year} – depth ${f.properties.depthstart}–${f.properties.depthend} m – ${f.properties.fail_stratum?'FAIL':'success'}`).bindPopup(()=>{const c=f.geometry.type==='MultiLineString'?f.geometry.coordinates.flat(1):f.geometry.coordinates,e=[c[0],c[c.length-1]].map(p=>inLake(p[1],p[0])); return tableHtml('Net deployment – site '+f.properties.site+', '+f.properties.year,f.properties,e.includes(false)?'<div style="color:#c00;font-weight:600">⚠ Net end plotted outside Yellowstone Lake – check coordinates</div>':'');},{maxWidth:360})}).addTo(m.nets);
   if(fit&&feats.length)m.fitBounds(g.getBounds().pad(.1));
 }
 // ---------- page: alternate site suitability ----------
@@ -347,9 +363,9 @@ async function renderAlt(){
   if(m.tile)m.removeLayer(m.tile);
   m.tile=L.tileLayer(TILES+'/Site_Suitability_'+(thr>=.8?'80':'70')+'__WTL1/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16,maxZoom:17,opacity:.85}).addTo(m);
   if(!m.ctl){ m.ctl=L.control.layers(null,{'Grid cells (repo data)':m.layer},{collapsed:false}).addTo(m); m.removeLayer(m.layer); }
-  if(!m.sitesL){ m.sitesL=L.layerGroup().addTo(m); svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1})}).addTo(m.sitesL)).catch(()=>{}); m.ctl.addOverlay(m.sitesL,'Site Locations'); }
+  if(!m.sitesL){ m.sitesL=L.layerGroup().addTo(m); svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:4,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1}),onEachFeature:(f,l)=>l.bindPopup(()=>tableHtml('Site location',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.sitesL)).catch(()=>{}); m.ctl.addOverlay(m.sitesL,'Site Locations'); }
   for(const c of cells){ const good=1-c.rate>=thr, r=cellRect(c); pts.push(...r);
-    L.rectangle(r,{weight:1,color:good?'#1a8f3c':'#c33',fillColor:good?'#2ecc71':'#e74c3c',fillOpacity:.45}).bindTooltip(`${pct(1-c.rate)} success (${c.n-c.f}/${c.n})`).addTo(m.layer); }
+    L.rectangle(r,{weight:1,color:good?'#1a8f3c':'#c33',fillColor:good?'#2ecc71':'#e74c3c',fillOpacity:.45}).bindTooltip(`${pct(1-c.rate)} success (${c.n-c.f}/${c.n})`).bindPopup(cellPopup(c)).addTo(m.layer); }
   fitTo(m,pts); legend(m,'<i style="background:#2ecc71"></i>Suitable<br><i style="background:#e74c3c"></i>Below threshold');
   const top=ok.sort((a,b)=>(a.rate-b.rate)||(b.n-a.n)).slice(0,50);
   $('t-alt').innerHTML='<tr><th>Lat</th><th>Lon</th><th>Deployments</th><th>Success</th></tr>'+top.map(c=>`<tr><td>${c.lat.toFixed(4)}</td><td>${c.lon.toFixed(4)}</td><td>${c.n}</td><td>${pct(1-c.rate)}</td></tr>`).join('');
@@ -403,10 +419,10 @@ async function renderAuto(){
   const counts={}; let legendHtml;
   if($('auto-stat').value==='lisa'){
     const res=lisa(x,nb); legendHtml='<b>LISA</b><br>'+Object.entries(LISA_COL).map(([k,c])=>`<i style="background:${c}"></i>${LISA_NAME[k]}`).join('<br>');
-    cells.forEach((c,i)=>{ const k=res[i].cls; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:LISA_COL[k],fillOpacity:.7}).bindTooltip(`${LISA_NAME[k]} – ${pct(c.rate)} failure (n=${c.n})`).addTo(m.layer); });
+    cells.forEach((c,i)=>{ const k=res[i].cls; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:LISA_COL[k],fillOpacity:.7}).bindTooltip(`${LISA_NAME[k]} – ${pct(c.rate)} failure (n=${c.n})`).bindPopup(cellPopup(c,{Cluster:LISA_NAME[k]})).addTo(m.layer); });
   } else {
     const res=gistar(x,nb); legendHtml='<b>Gi* z-score</b><br><i style="background:#b2182b"></i>Hot 99%<br><i style="background:#ef8a62"></i>Hot 95%<br><i style="background:#fddbc7"></i>Hot 90%<br><i style="background:#ccc"></i>Not significant<br><i style="background:#d1e5f0"></i>Cold 90%<br><i style="background:#67a9cf"></i>Cold 95%<br><i style="background:#2166ac"></i>Cold 99%';
-    cells.forEach((c,i)=>{ const k=res[i]>=1.65?'Hot':res[i]<=-1.65?'Cold':'NS'; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:giCol(res[i]),fillOpacity:.7}).bindTooltip(`Gi* z=${res[i].toFixed(2)} – ${pct(c.rate)} failure (n=${c.n})`).addTo(m.layer); });
+    cells.forEach((c,i)=>{ const k=res[i]>=1.65?'Hot':res[i]<=-1.65?'Cold':'NS'; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:giCol(res[i]),fillOpacity:.7}).bindTooltip(`Gi* z=${res[i].toFixed(2)} – ${pct(c.rate)} failure (n=${c.n})`).bindPopup(cellPopup(c,{"Gi* z-score":res[i].toFixed(2)})).addTo(m.layer); });
   }
   fitTo(m,pts); legend(m,legendHtml);
   kpi('kpi-auto',[['Year',y],['Cells',cells.length],["Moran's I",isFinite(g.I)?g.I.toFixed(3):'n/a'],['Pseudo p-value',isFinite(g.p)?g.p.toFixed(3):'n/a'],...Object.entries(counts).map(([k,v])=>[LISA_NAME[k]||k,v])]);
