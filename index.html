@@ -208,9 +208,32 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 <section id="about" class="page">
   <div class="card wide">
     <h3>About this dashboard</h3>
+    <p class="narr">This dashboard summarizes the Yellowstone Lake distribution netting analysis of above-thermocline (AT) sampling. It brings together four decades of gillnet records to evaluate how well shallow net sets stay within the 10 m end-depth parameter, to model where nets can be set successfully, and to relate netting to lake depth. Use the tabs in the header to move between sections.</p>
+    <h4 style="margin:14px 0 4px;color:#4a2a17">Dashboard sections</h4>
+    <ul class="narr" style="padding-left:20px">
+      <li><b>Historic Data</b> – YCT and LNS catch by depth interval, supporting the 0–10 m shallow-set parameter.</li>
+      <li><b>Deployment Analysis</b> – net deployments mapped for each sampling period (historic 2004–2013, classical 1976–2009, 2010–2019, 2020–2025), with failures flagged when the net end depth exceeds the limit. Includes KPIs, charts by year and site, and a Next button to step through periods.</li>
+      <li><b>Predictive Model</b> – a raster-based probability model of successful shallow sets, displayed over imagery with net deployments, site locations and the top-five failure sites, plus percent failure by year (2010–2025).</li>
+      <li><b>Alternate Site Suitability</b> – a swipe comparison of the 70% and 80% success-probability surfaces.</li>
+      <li><b>Spatial Autocorrelation</b> – LISA clusters, Gi* hot/cold spots and Global Moran&apos;s I of failure rates on a grid, by year.</li>
+      <li><b>Remote Sensing for Lake Depth Estimation</b> – Sentinel-2 estimates of annual mean lake depth, 2016–2025.</li>
+      <li><b>About</b> – this page, the source datasets, and data export.</li>
+    </ul>
+    <h4 style="margin:14px 0 4px;color:#4a2a17">Methods and data handling</h4>
+    <ul class="narr" style="padding-left:20px">
+      <li>Source records are per fish; they are de-duplicated into net sets using the Activity ID.</li>
+      <li>Only shallow (AT) net sets are used for failure calculations. MID and deep strata are excluded, as are nets removed from the analysis.</li>
+      <li>A net set fails when its end depth exceeds the depth limit (10 m by default, adjustable on the Deployment page).</li>
+      <li>Points more than 10 m outside the lake shoreline are not plotted. Popups flag any net ends plotted off the lake.</li>
+    </ul>
+    <h4 style="margin:14px 0 4px;color:#4a2a17">Working with the maps and data</h4>
+    <ul class="narr" style="padding-left:20px">
+      <li>Click any net, site or grid cell for its attributes.</li>
+      <li>On the Deployment, Predictive Model and Spatial Autocorrelation maps, use the ⬚ tool (or hold Shift and drag) to box-select nets; they are listed in a table below the map and can be exported to CSV.</li>
+      <li>Below, click a dataset to browse it in an interactive table (search, sort, paging), or use the CSV and JSON buttons on each row to export it. The processed shallow net-set export includes the calculated Fail/Success result.</li>
+    </ul>
     <h4 style="margin:14px 0 4px;color:#4a2a17">Netting database</h4>
     <p class="narr">Before analysis, all assessment data from 1976–2025 were cleaned, reformatted to match the current data sheets, and entered into a SQLite database. The reformatted data are easily accessible and can be loaded into R with a single line of code, and future data can be added to the database quickly and used immediately. SQLite currently allows only one user at a time, so the distribution netting and micromesh data are being migrated to PostgreSQL, a multi-user system.</p>
-    <p class="note">Interactive dashboard for the Yellowstone Lake Distribution Netting – Above Thermocline Analysis. Failure rates only count shallow (above-thermocline) net sets; MID and deep strata are excluded. Net sets are de-duplicated from the per-fish records, and points more than 10 m outside the lake shoreline are not plotted.</p>
   </div>
   <div class="card wide" style="margin-top:16px"><h3>Datasets <span class="note">– click a dataset to open it as an interactive table</span></h3>
     <table id="t-datasets" class="clickable"></table>
