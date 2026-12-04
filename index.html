@@ -11,7 +11,7 @@
 :root{--ink:#1d2a33;--accent:#0b6e8a;--accent2:#e07b39;--bg:#f2f5f7;--card:#fff}
 *{box-sizing:border-box}
 body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:linear-gradient(135deg,#0a3d52,#0b6e8a);color:#fff;padding:14px 24px 0;position:sticky;top:0;z-index:1000;box-shadow:0 2px 6px #0003}
+header{background:linear-gradient(135deg,#0a3d52,#0b6e8a);color:#fff;padding:14px 24px 0;position:sticky;top:0;z-index:5000;box-shadow:0 2px 6px #0003}
 header h1{margin:0;font-size:1.3rem}
 header p{margin:2px 0 10px;font-size:.85rem;opacity:.85}
 .hero{display:flex;align-items:center;gap:16px;margin-bottom:6px}
@@ -245,6 +245,7 @@ async function getData(name){
   const d=DATASETS[name];
   const raw = await getRaw(name);
   cache[name] = normalise(raw);
+  for(const x of cache[name].deployments) if(x.strata==='AT') ATYEARS.add(x.year);
   await LAKEP;
   for(const d of cache[name].deployments){ if(d.lat!=null&&!nearLake(d.lat,d.lon)){ d.lat=d.lon=null; d.offLake=true; droppedOffLake++; } }
   setStatus('');
@@ -291,7 +292,7 @@ function normalise(raw){
     let lat=kLat?num(r[kLat]):null, lon=kLon?num(r[kLon]):null;
     if((lat==null||lon==null)&&E!=null&&N!=null) [lat,lon]=utmToLatLon(E,N);
     const ds=kDS?num(r[kDS]):null, de=kDE?num(r[kDE]):null;
-    const depth=Math.max(ds??-1,de??-1);
+    const depth=de??ds??-1; // failure is judged on the net's end depth, as in the SOP
     let fail=null;
     if(kFail){ const b=isTrue(r[kFail]); if(b!=null) fail=failIsSuccess?!b:b; }
     const strata=r.depthstrata==null?'':String(r.depthstrata).toUpperCase();
@@ -306,7 +307,9 @@ function normalise(raw){
 
 // A deployment fails when a failure flag says so; with no flag, a net set deeper than the limit counts as off-target.
 // Only shallow (above-thermocline) net sets are evaluated; MID and D (deep) strata are excluded.
-const isShallow = d => d.strata!=='MID' && d.strata!=='D' && d.depth!=null;
+// Years with labelled strata count only AT nets; unlabelled legacy years (no strata recorded) are kept as-is.
+const ATYEARS=new Set();
+const isShallow = d => d.depth!=null && (d.strata==='AT' || (d.strata==='' && !ATYEARS.has(d.year)));
 function isFailure(d, limit){ return d.fail!=null ? d.fail : (d.depth!=null && d.depth>limit); }
 
 // ---------- helpers ----------
@@ -345,7 +348,7 @@ function inRing(x,y,r){ let c=false; for(let i=0,j=r.length-1;i<r.length;j=i++){
 function inLake(lat,lon){ if(!LAKE||lat==null)return null; return LAKE.some(p=>inRing(lon,lat,p[0])&&!p.slice(1).some(h=>inRing(lon,lat,h))); }
 function lakeFlag(lat,lon){ const i=inLake(lat,lon); return i===false?'<div style="color:#c00;font-weight:600">⚠ Plotted outside Yellowstone Lake – check coordinates</div>':''; }
 function depPopup(d){
-  return ()=>tableHtml(`Site ${d.site} – ${d.year||''}`,{'Activity ID':d.id,Strata:d.strata,'Max depth (m)':d.depth,'Failure (depth > limit)':d.depth==null?'':isFailure(d,+($('depthlim')||{value:10}).value)?'Yes':'No',Latitude:d.lat?.toFixed(5),Longitude:d.lon?.toFixed(5),...d.raw},lakeFlag(d.lat,d.lon));
+  return ()=>tableHtml(`Site ${d.site} – ${d.year||''}`,{'Activity ID':d.id,Strata:d.strata,'End depth (m)':d.depth,'Failure (depth > limit)':d.depth==null?'':isFailure(d,+($('depthlim')||{value:10}).value)?'Yes':'No',Latitude:d.lat?.toFixed(5),Longitude:d.lon?.toFixed(5),...d.raw},lakeFlag(d.lat,d.lon));
 }
 function kpi(id,items){ $(id).innerHTML=items.map(([l,v])=>`<div class="kpi"><b>${v}</b>${l}</div>`).join(''); }
 const pct = x => (x*100).toFixed(1)+'%';
@@ -418,9 +421,8 @@ async function renderModel(){
   const m=initModelMap();
   legend(m,'<b>Legend</b><br><i style="background:#2e7d32"></i>Probability model<br><span style="display:inline-block;width:14px;border-top:2px solid #000;margin-right:5px;vertical-align:middle"></span>Net Deployments<br><span style="display:inline-block;width:14px;border-top:2px solid #e31a1c;margin-right:5px;vertical-align:middle"></span>Failed deployment (single year)<br><i style="background:#e31a1c;border-radius:50%"></i>Site: odd &nbsp;<i style="background:#377eb8;border-radius:50%"></i>even &nbsp;<i style="background:#4daf4a;border-radius:50%"></i>fixed<br><i style="background:#000;border-radius:50%;border:2px solid #fc0"></i>Bad site');
   const sel=$('model-year');
-  const [nets,sites,bad,sf]=await Promise.all([svcJSON(q('Model_Map_WFL1/FeatureServer/0')),svcJSON(q('Model_Map_WFL1/FeatureServer/5')),svcJSON(q('Bad_Sites/FeatureServer/0')),
-    svcJSON(`${SVC}/succes_fail/FeatureServer/0/query?where=1%3D1&outFields=year,fail_stratum&returnGeometry=false&resultRecordCount=5000&f=json`)]);
-  const byY={}; (sf.features||[]).forEach(f=>{const y=f.attributes.year,v=f.attributes.fail_stratum; if(y==null||v==null)return; (byY[y]=byY[y]||{n:0,f:0}).n++; byY[y].f+=v?1:0;});
+  const [nets,sites,bad,ds]=await Promise.all([svcJSON(q('Model_Map_WFL1/FeatureServer/0')),svcJSON(q('Model_Map_WFL1/FeatureServer/5')),svcJSON(q('Bad_Sites/FeatureServer/0')),getData('combined')]);
+  const byY={}; ds.deployments.filter(d=>isShallow(d)&&d.year>=2010).forEach(d=>{ const o=(byY[d.year]=byY[d.year]||{n:0,f:0}); o.n++; o.f+=isFailure(d,10)?1:0; });
   const yrs=Object.keys(byY).map(Number).sort((a,b)=>a-b);
   makeChart('c-model-bin',{type:'bar',data:{labels:yrs,datasets:[{label:'0 (success)',data:yrs.map(y=>100*(1-byY[y].f/byY[y].n)),backgroundColor:'#2e7d32'},{label:'1 (fail)',data:yrs.map(y=>100*byY[y].f/byY[y].n),backgroundColor:'#c62828'}]},options:{maintainAspectRatio:false,scales:{x:{stacked:true,title:{display:true,text:'Year'}},y:{stacked:true,max:100,title:{display:true,text:'% of deployments'}}}}});
   makeChart('c-model-year',{type:'line',data:{labels:yrs,datasets:[{label:'Percent Failure',data:yrs.map(y=>byY[y].f/byY[y].n),borderColor:'#5E8FD0',backgroundColor:'#5E8FD0',tension:.4,pointRadius:4}]},options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{min:0,max:1,title:{display:true,text:'Percent Failure'}},x:{title:{display:true,text:'Year'}}}}});
