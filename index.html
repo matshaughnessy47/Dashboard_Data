@@ -589,8 +589,15 @@ async function renderIntro(){
 // ---------- page: about (dataset list + interactive table) ----------
 const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
 async function renderAbout(){
-  $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th></tr>'+Object.entries(DATASETS).map(([k,d])=>`<tr data-ds="${k}"><td>${d.label}</td><td>${esc(d.file)}</td><td>${d.mb}</td></tr>`).join('');
+  $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th><th>Export</th></tr>'+Object.entries(DATASETS).map(([k,d])=>`<tr data-ds="${k}"><td>${d.label}</td><td>${esc(d.file)}</td><td>${d.mb}</td><td style="white-space:nowrap"><button class="btn" data-x="csv">CSV</button> <button class="btn" data-x="json">JSON</button></td></tr>`).join('');
   document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.onclick=()=>openTable(tr.dataset.ds));
+  document.querySelectorAll('#t-datasets button[data-x]').forEach(b=>b.onclick=async e=>{
+    e.stopPropagation(); const name=b.closest('tr').dataset.ds, old=b.textContent; b.textContent='…';
+    try{ const rows=await getRaw(name); setStatus('');
+      const base=DATASETS[name].file.replace(/\.json$/i,'');
+      if(b.dataset.x==='json') download(base+'.json',JSON.stringify(rows),'application/json');
+      else { const cols=new Set(); rows.forEach(r=>Object.keys(r).forEach(k=>cols.add(k))); download(base+'.csv',toCSV(rows,[...cols]),'text/csv'); }
+    } finally { b.textContent=old; } });
   $('exp-nets').onclick=async()=>{ const ds=await getData('combined'); setStatus('');
     const rows=ds.deployments.filter(isShallow).map(d=>netRow(d,10)); download('shallow_net_sets.csv',toCSV(rows,Object.keys(rows[0])),'text/csv'); };
 }
