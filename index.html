@@ -78,6 +78,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 #swipe::-moz-range-track{height:100%;background:transparent}
 #swipe::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
 #swipe::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
+.nextbtn{align-self:center;margin-left:8px;background:#4a2a17;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:600;cursor:pointer}.nextbtn:hover{background:#d9a441;color:#4a2a17}
 </style>
 </head>
 <body>
@@ -108,9 +109,9 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   <div class="controls">
     <label>Period
       <select id="period">
-        <option value="2004-2013">Historic sampling 2004–2013</option>
+        <option value="2004-2013" selected>Historic sampling 2004–2013</option>
         <option value="1976-2009">Classical 1976–2009</option>
-        <option value="2010-2019" selected>2010–2019</option>
+        <option value="2010-2019">2010–2019</option>
         <option value="2020-2025">2020–2025</option>
       </select></label>
     <label>Year <select id="deploy-year"></select></label>
@@ -360,6 +361,7 @@ async function renderDeploy(){
   const shown=sel.value==='all'?deps:deps.filter(d=>d.year==sel.value);
   const fails=shown.filter(d=>isFailure(d,limit)), deep=shown.filter(d=>d.depth!=null&&d.depth>limit);
   kpi('kpi-deploy',[['Deployments',shown.length.toLocaleString()],['Sites',new Set(shown.map(d=>d.site)).size],['Failures',fails.length.toLocaleString()],['Percent failure',shown.length?pct(fails.length/shown.length):'–'],[`Nets beyond ${limit} m`,deep.length.toLocaleString()]]);
+  { const p=$('period'), k=$('kpi-deploy'), b=document.createElement('button'); b.className='nextbtn'; b.id='next-period'; const nx=(p.selectedIndex+1)%p.options.length; b.textContent='Next: '+p.options[nx].text+' ›'; b.onclick=()=>{p.selectedIndex=nx; p.onchange();}; k.appendChild(b); }
   const m=getMap('map-deploy'); m.layer.clearLayers(); const pts=[];
   for(const d of shown){ if(d.lat==null)continue; const bad=isFailure(d,limit); pts.push([d.lat,d.lon]);
     L.circleMarker([d.lat,d.lon],{radius:4,color:bad?'#d33':'#2a9d4a',weight:1,fillOpacity:.7}).bindTooltip(`${d.site} ${d.year||''}${d.depth!=null?' – '+d.depth+' m':''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
