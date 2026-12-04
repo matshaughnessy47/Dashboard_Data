@@ -78,7 +78,8 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 #swipe::-moz-range-track{height:100%;background:transparent}
 #swipe::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
 #swipe::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
-.nextbtn{align-self:center;margin-left:8px;background:#4a2a17;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:600;cursor:pointer}.nextbtn:hover{background:#d9a441;color:#4a2a17}
+.nextbtn{align-self:center;margin-left:8px;background:#4a2a17;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:600;cursor:pointer}.narr{font-size:.97rem;line-height:1.65;color:#333}.narr h4{margin:14px 0 4px;color:#4a2a17}.narr p{margin:0 0 10px;max-width:1100px}
+.nextbtn:hover{background:#d9a441;color:#4a2a17}
 </style>
 </head>
 <body>
@@ -101,7 +102,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   <div class="card wide">
     <h3>Historic YCT and LNS Catch</h3>
     <div class="chartbox" style="height:min(560px,60vh)"><canvas id="c-intro"></canvas></div>
-    <p style="font-size:1rem;line-height:1.6;max-width:1000px;margin-top:14px">The initial 0-5m parameters were put in place due to this strata displaying highest YCT catch numbers. There is very little decrease in YCT catch from 5-10m, meaning a 0-10m range still produces high YCT catch while also allowing more room for our modern nets (100m) to be better set at proper depths.</p>
+    <p style="font-size:1rem;line-height:1.6;max-width:1000px;margin-top:14px">The initial 0–5 m parameters were put in place because this stratum showed the highest YCT catch numbers. There is very little decrease in YCT catch from 5–10 m, meaning a 0–10 m range still produces high YCT catch while also leaving more room for our modern nets (100 m) to be set at the proper depths.</p>
   </div>
 </section>
 
@@ -118,6 +119,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
     <label>Depth limit (m) <input id="depthlim" type="number" value="10" min="1" max="100" style="width:70px"></label>
   </div>
   <div class="kpis" id="kpi-deploy"></div>
+  <div class="card wide narr" id="deploy-text"></div>
   <div class="grid">
     <div class="card wide"><h3>Deployment map</h3><div id="map-deploy" class="map"></div></div>
     <div class="card"><h3>Deployment failures by year</h3><div class="chartbox"><canvas id="c-fail-year"></canvas></div></div>
@@ -129,7 +131,11 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 <section id="model" class="page">
   <div class="controls">
     <label>Net deployments year <select id="model-year"></select></label>
-    <span class="note" style="margin:0">Raster-based supervised classification (slope, roughness, distance to shoreline). Trained on 2004–2023, validated on 2024–2025: 86% of deployments predicted correctly. Probability surface covers a 200 m buffer from shore. 2010 and 2023 have the lowest success rates.</span>
+  </div>
+  <div class="card wide narr">
+    <p>For this model, all net deployments from the same dataset were retained regardless of end depth, and each deployment was assigned a binary code: 0 for success and 1 for failure. Using the USGS Digital Elevation Model, three variables were calculated: slope, roughness (a measure of the structure of the lake floor), and the distance from the net start to the shoreline. After comparing candidate models, a raster-based supervised classification model was selected because it had the lowest AIC. The model was trained on 2004–2023 deployments, and 2024–2025 deployments were used to test its predictions. It correctly predicted 86% of deployments within the parameters set out in the SOP. Combined with the calculated variables, it produces a predicted 200 m buffer zone extending out from the shoreline.</p>
+    <p>Data from 2010–2025 were filtered to above-thermocline nets. Each net was coded 0 for a successful set within the 10 m parameter or 1 for a failure to stay within it. 2010 and 2023 have the lowest success rates, and both years are noteworthy: distribution netting in 2010 followed Syslo&apos;s SOPs strictly, while 2023 is the year Drew remapped Syslo&apos;s original sites, which had drifted and become less strictly followed over the years. The SOP has not been updated, so there is no record of what caused the change.</p>
+    <p>Site locations can be turned on and off in the layers pane. A separate layer highlights the five sites with the largest total number of failures.</p>
   </div>
   <div class="grid">
     <div class="card wide"><h3>Above Thermocline Raster-Based Supervised Classification Predictive Model</h3><div id="map-model" class="map"></div></div>
@@ -147,7 +153,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
       <input id="swipe" type="range" min="0" max="100" value="50" title="Drag to swipe">
       
     </div>
-    <p class="note">Blue areas are predicted suitable locations. Drag the slider to compare the two suitability models (suitability appears in the South Arm and South East Arm). Site locations can be toggled in the layer control.</p>
+    <p class="narr">Using predictors similar to those in the depth model, a site suitability model was produced. The 90% confidence model was omitted because its parameters were too strict. Suitability appears only in the South Arm and South East Arm. The model on the left is the 80% confidence model and the model on the right is the 70% confidence model. Drag the slider to compare them.</p>
   </div>
 </section>
 
@@ -162,12 +168,24 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
     <div class="card wide"><h3>Spatial clusters of deployment failure</h3><div id="map-auto" class="map"></div></div>
     <div class="card"><h3>Global Moran's I by year</h3><div class="chartbox"><canvas id="c-moran"></canvas></div>
       <p class="note">Percent failure per grid cell; queen-contiguity weights, permutation pseudo p-values.</p></div>
+    <div class="card wide narr">
+      <h4>LISA analysis</h4>
+      <p>In 2024, the LISA results show two localized cold spots where sites with low Cf values are grouped together, and only two high-high (HH) spots. High I values suggest tight clustering of low Cf values. In 2025, the pattern shifts toward HH clustering, which is consistent with that year&apos;s higher global Moran&apos;s I value.</p>
+      <h4>Moran&apos;s I plots</h4>
+      <p>Neither year shows statistically significant clustering. 2024 has a slight positive relationship, and 2025&apos;s is slightly stronger. In 2024 there is some clustering in quadrants I and III, which corresponds to the LL and HH clusters in the LISA analysis. In 2025 the points line up more closely with the diagonal line, although the distribution remains fairly wide. In both years a large share of points fall near the origin, which matches the LISA results: these are sites with average values and neighbors with average values.</p>
+      <h4>Gi* analysis</h4>
+      <p>Gray points are sites whose Gi* z-scores are not statistically significant at the 0.05 level. Blue points are statistically significant cold spots: sites with lower-than-expected Cf_mean values that are surrounded by other low values. Red points are statistically significant hot spots: sites with high Cf_mean values surrounded by similarly high values.</p>
+      <p><b>2024:</b> No hot spots were detected, but four cold spots appear in the western part of the lake (West Thumb). These sites form a cluster of significantly low values; all remaining sites are not statistically significant.</p>
+      <p><b>2025:</b> One statistically significant hot spot is located in the southern part of the lake (South Arm). No cold spots occur, and all other sites are not statistically significant.</p>
+    </div>
   </div>
 </section>
 
 <section id="about" class="page">
   <div class="card wide">
     <h3>About this dashboard</h3>
+    <h4 style="margin:14px 0 4px;color:#4a2a17">Netting database</h4>
+    <p class="narr">Before analysis, all assessment data from 1976–2025 were cleaned, reformatted to match the current data sheets, and entered into a SQLite database. The reformatted data are easily accessible and can be loaded into R with a single line of code, and future data can be added to the database quickly and used immediately. SQLite currently allows only one user at a time, so the distribution netting and micromesh data are being migrated to PostgreSQL, a multi-user system.</p>
     <p class="note">Interactive dashboard for the Yellowstone Lake Distribution Netting – Above Thermocline Analysis. Failure rates only count shallow (above-thermocline) net sets; MID and deep strata are excluded. Net sets are de-duplicated from the per-fish records, and points more than 10 m outside the lake shoreline are not plotted.</p>
   </div>
   <div class="card wide" style="margin-top:16px"><h3>Datasets <span class="note">– click a dataset to open it as an interactive table</span></h3>
@@ -360,6 +378,12 @@ async function renderDeploy(){
   sel.innerHTML='<option value="all">All years</option>'+yrs.map(y=>`<option>${y}</option>`).join(''); if(yrs.map(String).includes(cur))sel.value=cur;
   const shown=sel.value==='all'?deps:deps.filter(d=>d.year==sel.value);
   const fails=shown.filter(d=>isFailure(d,limit)), deep=shown.filter(d=>d.depth!=null&&d.depth>limit);
+  const TXT={
+   '2004-2013':'<p>Data were filtered by year, depth start, depth end, depth stratum, and Activity ID, then sorted by sampling style (2020–2025, 2010–2019, 1976–2009). Each sampling event that crossed the 10 m end-depth parameter set forth in the SOP is mapped against 1 m contour lines.</p><p><b>Historic sampling.</b> A digital map of historic sampling sites was produced by georeferencing a paper map. Without written UTMs, this is the best estimate of where those locations were, and because the map was georeferenced the sites may differ slightly from where they are plotted. Plotting net deployments from 2004–2013 shows that these site locations are fairly accurate.</p>',
+   '1976-2009':'<p><b>Classical 1976–2009.</b> The 1976–2009 dataset lacks UTM records for many years. Records begin in 2004 but are sparse, and start and end depths are also sparsely recorded, so most records were omitted from the analysis. Only 2004–2009 was usable. The nets that were kept had an end depth but no start depth, so only points are plotted rather than the full net. This dataset is excluded from modeling because of these limitations, and historic records do not adequately describe how the lake was actually sampled.</p>',
+   '2010-2019':'<p><b>2010–2019.</b> During the structuring and testing of the modern SOPs, a large portion of net deployments crossed the 10 m parameter. Historic sampling and Syslo&apos;s sampling are shown alongside modern sampling sites for reference, and both styles appear to be inconsistent.</p>',
+   '2020-2025':'<p><b>2020–2025.</b> Modern deployments under the current SOP. Each sampling event that crossed the 10 m end-depth parameter is flagged as a failure; use the year selector and depth limit to explore them.</p>'};
+  $('deploy-text').innerHTML=TXT[$('period').value]||'';
   kpi('kpi-deploy',[['Deployments',shown.length.toLocaleString()],['Sites',new Set(shown.map(d=>d.site)).size],['Failures',fails.length.toLocaleString()],['Percent failure',shown.length?pct(fails.length/shown.length):'–'],[`Nets beyond ${limit} m`,deep.length.toLocaleString()]]);
   { const p=$('period'), k=$('kpi-deploy'), b=document.createElement('button'); b.className='nextbtn'; b.id='next-period'; const nx=(p.selectedIndex+1)%p.options.length; b.textContent='Next: '+p.options[nx].text+' ›'; b.onclick=()=>{p.selectedIndex=nx; p.onchange();}; k.appendChild(b); }
   const m=getMap('map-deploy'); m.layer.clearLayers(); const pts=[];
