@@ -47,7 +47,7 @@ th,td{border-bottom:1px solid #dde;padding:4px 8px;text-align:left}
 table.clickable tr:not(:first-child){cursor:pointer}table.clickable tr:not(:first-child):hover{background:#e8f3f7}table.clickable tr.sel{background:#d5ebf2}
 table.dt th{position:sticky;top:0;background:#eef3f5;cursor:pointer;white-space:nowrap}
 table.dt td{white-space:nowrap;max-width:320px;overflow:hidden;text-overflow:ellipsis}
-#dt-card button{padding:5px 10px;border:1px solid #9ab;background:#fff;border-radius:4px;cursor:pointer}
+#dt-card button,#dt-card .btn{padding:5px 10px;border:1px solid #9ab;background:#fff;border-radius:4px;cursor:pointer}
 body{font-family:Inter,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#eef1f3;-webkit-font-smoothing:antialiased}
 header{background:linear-gradient(135deg,#2b1a10 0%,#4a2a17 55%,#7a3a1a 100%);padding:16px 32px 0;box-shadow:0 2px 10px #0004;border-bottom:3px solid #d9a441}
 header h1{font-size:1.45rem;font-weight:600;letter-spacing:.2px}
@@ -78,7 +78,11 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 #swipe::-moz-range-track{height:100%;background:transparent}
 #swipe::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
 #swipe::-moz-range-thumb{pointer-events:auto;cursor:ew-resize;width:44px;height:100%;border:0;border-radius:0;background:linear-gradient(#133f5e,#133f5e) 50% 0/4px 100% no-repeat,url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='40' height='40'><rect width='40' height='40' fill='%23133f5e' stroke='%2338a1db' stroke-width='1'/><path d='M17 14l-6 6 6 6zM23 14l6 6-6 6z' fill='%23cfe3f1'/></svg>") 50% 50%/40px 40px no-repeat}
-.nextbtn{align-self:center;margin-left:8px;background:#4a2a17;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:600;cursor:pointer}.narr{font-size:.97rem;line-height:1.65;color:#333}.narr h4{margin:14px 0 4px;color:#4a2a17}.narr p{margin:0 0 10px;max-width:1100px}
+.nextbtn{align-self:center;margin-left:8px;background:#4a2a17;color:#fff;border:0;border-radius:6px;padding:10px 16px;font-weight:600;cursor:pointer}.btn{padding:6px 12px;border:0;background:#4a2a17;color:#fff;border-radius:4px;cursor:pointer;font-size:.82rem}.btn:hover{background:#d9a441;color:#4a2a17}
+.selbtn{font-size:18px!important;font-weight:700;cursor:pointer}.selbtn.active{background:#d9a441!important;color:#4a2a17}
+.seltbl{overflow:auto;max-height:320px;margin-top:8px}.seltbl table th{position:sticky;top:0;background:#eef3f5;white-space:nowrap}.seltbl table td{white-space:nowrap}
+.selbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.narr{font-size:.97rem;line-height:1.65;color:#333}.narr h4{margin:14px 0 4px;color:#4a2a17}.narr p{margin:0 0 10px;max-width:1100px}
 .nextbtn:hover{background:#d9a441;color:#4a2a17}
 </style>
 </head>
@@ -122,6 +126,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   <div class="card wide narr" id="deploy-text"></div>
   <div class="grid">
     <div class="card wide"><h3>Deployment map</h3><div id="map-deploy" class="map"></div></div>
+    <div class="card wide" id="sel-deploy"></div>
     <div class="card"><h3>Deployment failures by year</h3><div class="chartbox"><canvas id="c-fail-year"></canvas></div></div>
     <div class="card"><h3>Deployment failures by site</h3><div class="chartbox"><canvas id="c-fail-site"></canvas></div></div>
     <div class="card"><h3>Nets beyond depth limit by year</h3><div class="chartbox"><canvas id="c-deep-year"></canvas></div></div>
@@ -139,6 +144,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   </div>
   <div class="grid">
     <div class="card wide"><h3>Above Thermocline Raster-Based Supervised Classification Predictive Model</h3><div id="map-model" class="map"></div></div>
+    <div class="card wide" id="sel-model"></div>
     <div class="card"><h3>AT Fail vs Success by Year</h3><div class="chartbox sm"><canvas id="c-model-bin"></canvas></div></div>
     <div class="card"><h3>10 m Parameter Percent Failure by Year (2010 - 2025)</h3><div class="chartbox sm"><canvas id="c-model-year"></canvas></div></div>
   </div>
@@ -166,6 +172,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   <div class="kpis" id="kpi-auto"></div>
   <div class="grid">
     <div class="card wide"><h3>Spatial clusters of deployment failure</h3><div id="map-auto" class="map"></div></div>
+    <div class="card wide" id="sel-auto"></div>
     <div class="card"><h3>Global Moran's I by year</h3><div class="chartbox"><canvas id="c-moran"></canvas></div>
       <p class="note">Percent failure per grid cell; queen-contiguity weights, permutation pseudo p-values.</p></div>
     <div class="card wide narr">
@@ -189,7 +196,9 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
     <p class="note">Interactive dashboard for the Yellowstone Lake Distribution Netting – Above Thermocline Analysis. Failure rates only count shallow (above-thermocline) net sets; MID and deep strata are excluded. Net sets are de-duplicated from the per-fish records, and points more than 10 m outside the lake shoreline are not plotted.</p>
   </div>
   <div class="card wide" style="margin-top:16px"><h3>Datasets <span class="note">– click a dataset to open it as an interactive table</span></h3>
-    <table id="t-datasets" class="clickable"></table><div id="fields" class="note"></div></div>
+    <table id="t-datasets" class="clickable"></table>
+    <p style="margin:12px 0 0"><button class="btn" id="exp-nets">Export processed shallow (AT) net sets – CSV</button> <span class="note">One row per net set with the calculated failure result (end depth &gt; 10 m).</span></p>
+    <div id="fields" class="note"></div></div>
   <div class="card wide" id="dt-card" style="margin-top:16px;display:none">
     <h3 id="dt-title"></h3>
     <div class="controls">
@@ -197,6 +206,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
       <label>Rows per page <select id="dt-size"><option>25</option><option selected>50</option><option>100</option><option>250</option></select></label>
       <button id="dt-prev">‹ Prev</button><span id="dt-info" class="note" style="margin:0"></span><button id="dt-next">Next ›</button>
       <button id="dt-csv">Download CSV (filtered)</button>
+      <button id="dt-json">Download JSON (filtered)</button>
     </div>
     <div style="overflow:auto;max-height:70vh"><table id="dt" class="dt"></table></div>
   </div>
@@ -355,13 +365,44 @@ const pct = x => (x*100).toFixed(1)+'%';
 const colorRamp = p => `rgb(${Math.round(60+195*p)},${Math.round(180-120*p)},70)`;
 function fitTo(map){ map.invalidateSize(); map.fitBounds(LAKE_BOUNDS); }
 
+function download(name,text,type){ const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000); }
+function toCSV(rows,cols){ const cell=v=>{v=v==null?'':String(v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}; return [cols.map(cell).join(','),...rows.map(r=>cols.map(c=>cell(r[c])).join(','))].join('\n'); }
+// rectangle selection: toggle the ⬚ button (or hold Shift) and drag a box on the map
+function addSelect(m,onSel){
+  m.onSel=onSel;
+  m.clearSel=()=>{ if(m.selRect){m.removeLayer(m.selRect);m.selRect=null;} m.onSel(null); };
+  if(m.selAdded) return; m.selAdded=true; m.boxZoom.disable();
+  let on=false,start=null,btn;
+  const C=L.control({position:'topleft'});
+  C.onAdd=()=>{ const b=L.DomUtil.create('div','leaflet-bar'); btn=L.DomUtil.create('a','selbtn',b); btn.href='#'; btn.title='Select nets: drag a box on the map (or hold Shift and drag)'; btn.innerHTML='&#11034;';
+    L.DomEvent.disableClickPropagation(b); L.DomEvent.on(btn,'click',e=>{ L.DomEvent.preventDefault(e); on=!on; btn.classList.toggle('active',on); m.getContainer().style.cursor=on?'crosshair':''; on?m.dragging.disable():m.dragging.enable(); }); return b; };
+  C.addTo(m);
+  m.on('mousedown',e=>{ if(!on&&!e.originalEvent.shiftKey)return; m.dragging.disable(); start=e.latlng; startPt=e.containerPoint; if(m.selRect)m.removeLayer(m.selRect); m.selRect=L.rectangle([start,start],{color:'#d9a441',weight:2,fillOpacity:.12,interactive:false}).addTo(m); });
+  let startPt;
+  m.on('mousemove',e=>{ if(start)m.selRect.setBounds([start,e.latlng]); });
+  m.on('mouseup',e=>{ if(!start)return; const b=L.latLngBounds(start,e.latlng), moved=startPt.distanceTo(e.containerPoint); start=null; if(!on)m.dragging.enable();
+    if(moved<4){ m.removeLayer(m.selRect); m.selRect=null; return; } m.onSel(b); });
+}
+// attribute table for the nets selected on a map
+function selTable(id,rows,m,title='Selected net sets'){
+  const box=$(id);
+  if(!rows){ box.innerHTML=`<h3>${title}</h3><p class="note">Use the &#11034; tool on the map (or hold Shift and drag) to draw a box around net sets and list them here.</p>`; box._rows=null; return; }
+  const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))];
+  box._rows=rows; box._cols=cols;
+  box.innerHTML=`<h3>${title}</h3><div class="selbar"><b>${rows.length.toLocaleString()} selected</b><button class="btn" data-a="csv">Export selection (CSV)</button><button class="btn" data-a="clr">Clear selection</button></div>`+
+    (rows.length?`<div class="seltbl"><table><thead><tr>${cols.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(0,2000).map(r=>'<tr>'+cols.map(c=>`<td>${esc(r[c]??'')}</td>`).join('')+'</tr>').join('')}</tbody></table></div>${rows.length>2000?'<p class="note">Showing the first 2,000 rows; export for all.</p>':''}`:'<p class="note">No net sets in the selected area.</p>');
+  box.querySelector('[data-a=csv]').onclick=()=>download(id+'.csv',toCSV(rows,cols),'text/csv');
+  box.querySelector('[data-a=clr]').onclick=()=>m.clearSel();
+}
+const netRow=(d,limit)=>({Year:d.year,Site:d.site,'Activity ID':d.id,Strata:d.strata,'End depth (m)':d.depth,Result:isFailure(d,limit)?'Fail':'Success',Latitude:d.lat==null?'':+d.lat.toFixed(5),Longitude:d.lon==null?'':+d.lon.toFixed(5)});
+
 function gridCells(deps,size,limit){
   const cells=new Map();
   for(const d of deps){ if(d.lat==null)continue;
     const E=d.E!=null?d.E:d.lon*111320*Math.cos(d.lat*Math.PI/180), N=d.N!=null?d.N:d.lat*110540;
     const i=Math.floor(E/size), j=Math.floor(N/size), k=i+','+j;
-    let c=cells.get(k); if(!c){c={i,j,n:0,f:0,lat:0,lon:0,sizeM:size};cells.set(k,c);}
-    c.n++; c.f+=isFailure(d,limit)?1:0; c.lat+=d.lat; c.lon+=d.lon;
+    let c=cells.get(k); if(!c){c={i,j,n:0,f:0,lat:0,lon:0,sizeM:size,deps:[]};cells.set(k,c);}
+    c.deps.push(d); c.n++; c.f+=isFailure(d,limit)?1:0; c.lat+=d.lat; c.lon+=d.lon;
   }
   return [...cells.values()].map(c=>({...c,lat:c.lat/c.n,lon:c.lon/c.n,rate:c.f/c.n}));
 }
@@ -389,15 +430,19 @@ async function renderDeploy(){
   $('deploy-text').innerHTML=TXT[$('period').value]||'';
   kpi('kpi-deploy',[['Deployments',shown.length.toLocaleString()],['Sites',new Set(shown.map(d=>d.site)).size],['Failures',fails.length.toLocaleString()],['Percent failure',shown.length?pct(fails.length/shown.length):'–'],[`Nets beyond ${limit} m`,deep.length.toLocaleString()]]);
   { const p=$('period'), k=$('kpi-deploy'), b=document.createElement('button'); b.className='nextbtn'; b.id='next-period'; const nx=(p.selectedIndex+1)%p.options.length; b.textContent='Next: '+p.options[nx].text+' ›'; b.onclick=()=>{p.selectedIndex=nx; p.onchange();}; k.appendChild(b); }
-  const m=getMap('map-deploy'); m.layer.clearLayers(); const pts=[];
+  const m=getMap('map-deploy'); m.layer.clearLayers(); const pts=[], items=[];
   for(const d of shown){ if(d.lat==null)continue; const bad=isFailure(d,limit); pts.push([d.lat,d.lon]);
-    L.circleMarker([d.lat,d.lon],{radius:4,color:bad?'#d33':'#2a9d4a',weight:1,fillOpacity:.7}).bindTooltip(`${d.site} ${d.year||''}${d.depth!=null?' – '+d.depth+' m':''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
+    const mk=L.circleMarker([d.lat,d.lon],{radius:4,color:bad?'#d33':'#2a9d4a',weight:1,fillOpacity:.7}); items.push({d,mk,bad});
+    mk.bindTooltip(`${d.site} ${d.year||''}${d.depth!=null?' – '+d.depth+' m':''}`).bindPopup(depPopup(d),{maxWidth:360}).addTo(m.layer); }
+  addSelect(m,b=>{ items.forEach(o=>o.mk.setStyle({color:o.bad?'#d33':'#2a9d4a',weight:1,radius:4})); if(!b){selTable('sel-deploy',null,m);return;}
+    const hit=items.filter(o=>b.contains(o.mk.getLatLng())); hit.forEach(o=>{o.mk.setStyle({color:'#d9a441',weight:3,radius:6});o.mk.bringToFront();}); selTable('sel-deploy',hit.map(o=>netRow(o.d,limit)),m); });
+  if(m.selRect){m.removeLayer(m.selRect);m.selRect=null;} selTable('sel-deploy',null,m);
   fitTo(m,pts); legend(m,'<i style="background:#2a9d4a"></i>Success<br><i style="background:#d33"></i>Failure / off-target');
   const byY=group(deps,d=>d.year);
-  makeChart('c-fail-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Failures',data:yrs.map(y=>byY.get(y).filter(d=>isFailure(d,limit)).length),backgroundColor:'#d33'},{label:'Deployments',data:yrs.map(y=>byY.get(y).length),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false}});
+  makeChart('c-fail-year',{type:'bar',data:{labels:yrs,datasets:[{label:'Failures',data:yrs.map(y=>byY.get(y).filter(d=>isFailure(d,limit)).length),backgroundColor:'#d33'},{label:'Deployments',data:yrs.map(y=>byY.get(y).length),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
   const bySite=[...group(shown,d=>d.site)].map(([s,a])=>[s,a.filter(d=>isFailure(d,limit)).length,a.length]).sort((a,b)=>b[1]-a[1]).slice(0,25);
-  makeChart('c-fail-site',{type:'bar',data:{labels:bySite.map(s=>s[0]),datasets:[{label:'Failures',data:bySite.map(s=>s[1]),backgroundColor:'#d33'},{label:'Deployments',data:bySite.map(s=>s[2]),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false}});
-  makeChart('c-deep-year',{type:'bar',data:{labels:yrs,datasets:[{label:`Nets deeper than ${limit} m`,data:yrs.map(y=>byY.get(y).filter(d=>d.depth!=null&&d.depth>limit).length),backgroundColor:'#e07b39'}]},options:{maintainAspectRatio:false}});
+  makeChart('c-fail-site',{type:'bar',data:{labels:bySite.map(s=>s[0]),datasets:[{label:'Failures',data:bySite.map(s=>s[1]),backgroundColor:'#d33'},{label:'Deployments',data:bySite.map(s=>s[2]),backgroundColor:'#0b6e8a88'}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
+  makeChart('c-deep-year',{type:'bar',data:{labels:yrs,datasets:[{label:`Nets deeper than ${limit} m`,data:yrs.map(y=>byY.get(y).filter(d=>d.depth!=null&&d.depth>limit).length),backgroundColor:'#e07b39'}]},options:{maintainAspectRatio:false,scales:{y:{beginAtZero:true,ticks:{precision:0}}}}});
 }
 
 // ---------- page: predictive model ----------
@@ -438,6 +483,11 @@ function drawNets(m,nets,fit){
   const ends=f=>{const c=f.geometry.type==='MultiLineString'?f.geometry.coordinates.flat(1):f.geometry.coordinates; return [c[0],c[c.length-1]];};
   const feats=nets.features.filter(f=>(y==='all'||f.properties.year==y)&&ends(f).every(p=>nearLake(p[1],p[0])));
   const g=L.geoJSON({type:'FeatureCollection',features:feats},{style:f=>y==='all'?{color:'#000',weight:2}:{color:f.properties.fail_stratum?'#e31a1c':'#000',weight:3},onEachFeature:(f,l)=>l.bindTooltip(`Site ${f.properties.site}, ${f.properties.year} – depth ${f.properties.depthstart}–${f.properties.depthend} m – ${f.properties.fail_stratum?'FAIL':'success'}`).bindPopup(()=>{const c=f.geometry.type==='MultiLineString'?f.geometry.coordinates.flat(1):f.geometry.coordinates,e=[c[0],c[c.length-1]].map(p=>inLake(p[1],p[0])); return tableHtml('Net deployment – site '+f.properties.site+', '+f.properties.year,f.properties,e.includes(false)?'<div style="color:#c00;font-weight:600">⚠ Net end plotted outside Yellowstone Lake – check coordinates</div>':'');},{maxWidth:360})}).addTo(m.nets);
+  const base=l=>l.setStyle({color:l.feature.properties.fail_stratum&&y!=='all'?'#e31a1c':'#000',weight:y==='all'?2:3});
+  addSelect(m,b=>{ g.eachLayer(base); if(!b){selTable('sel-model',null,m);return;}
+    const hit=[]; g.eachLayer(l=>{ if(b.intersects(l.getBounds())){ l.setStyle({color:'#d9a441',weight:5}); l.bringToFront(); hit.push(l.feature.properties); } });
+    selTable('sel-model',hit.map(p=>({Year:p.year,Site:p.site,'Start depth (m)':p.depthstart,'End depth (m)':p.depthend,Result:p.fail_stratum?'Fail':'Success'})),m); });
+  if(m.selRect){m.removeLayer(m.selRect);m.selRect=null;} selTable('sel-model',null,m);
   if(fit)fitTo(m);
 }
 // ---------- page: alternate site suitability ----------
@@ -519,6 +569,9 @@ async function renderAuto(){
     cells.forEach((c,i)=>{ const k=res[i]>=1.65?'Hot':res[i]<=-1.65?'Cold':'NS'; counts[k]=(counts[k]||0)+1; const r=cellRect(c); pts.push(...r); L.rectangle(r,{weight:0,fillColor:giCol(res[i]),fillOpacity:.7}).bindTooltip(`Gi* z=${res[i].toFixed(2)} – ${pct(c.rate)} failure (n=${c.n})`).bindPopup(cellPopup(c,{"Gi* z-score":res[i].toFixed(2)})).addTo(m.layer); });
   }
   fitTo(m,pts); legend(m,legendHtml);
+  addSelect(m,b=>{ if(!b){selTable('sel-auto',null,m);return;}
+    const hit=cells.filter(c=>b.intersects(L.latLngBounds(cellRect(c)))); selTable('sel-auto',hit.flatMap(c=>c.deps).map(d=>netRow(d,10)),m,'Net sets in selected cells'); });
+  if(m.selRect){m.removeLayer(m.selRect);m.selRect=null;} selTable('sel-auto',null,m,'Net sets in selected cells');
   kpi('kpi-auto',[['Year',y],['Cells',cells.length],["Moran's I",isFinite(g.I)?g.I.toFixed(3):'n/a'],['Pseudo p-value',isFinite(g.p)?g.p.toFixed(3):'n/a'],...Object.entries(counts).map(([k,v])=>[LISA_NAME[k]||k,v])]);
   const key='moran'+size;
   if(!renderAuto[key]) renderAuto[key]=yrs.map(yr=>{ const cc=cellsForYear(deps,yr,size); return moran(cc.map(c=>c.rate),neighbours(cc),99).I; });
@@ -538,6 +591,8 @@ const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
 async function renderAbout(){
   $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th></tr>'+Object.entries(DATASETS).map(([k,d])=>`<tr data-ds="${k}"><td>${d.label}</td><td>${esc(d.file)}</td><td>${d.mb}</td></tr>`).join('');
   document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.onclick=()=>openTable(tr.dataset.ds));
+  $('exp-nets').onclick=async()=>{ const ds=await getData('combined'); setStatus('');
+    const rows=ds.deployments.filter(isShallow).map(d=>netRow(d,10)); download('shallow_net_sets.csv',toCSV(rows,Object.keys(rows[0])),'text/csv'); };
 }
 async function openTable(name){
   document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.classList.toggle('sel',tr.dataset.ds===name));
@@ -562,6 +617,7 @@ function dtDraw(){
   $('dt').querySelectorAll('th').forEach(th=>th.onclick=()=>{ DT.dir=DT.sort===th.dataset.c?-DT.dir:1; DT.sort=th.dataset.c; dtFilter(); });
   $('dt-info').textContent=`Page ${DT.page+1} of ${pages} · ${DT.view.length.toLocaleString()} of ${DT.rows.length.toLocaleString()} records`;
 }
+$('dt-json').onclick=()=>download((DT.name||'data')+'.json',JSON.stringify(DT.view),'application/json');
 $('dt-search').oninput=()=>{ clearTimeout(DT.t); DT.t=setTimeout(dtFilter,250); };
 $('dt-size').onchange=()=>{DT.page=0;dtDraw();};
 $('dt-prev').onclick=()=>{DT.page=Math.max(0,DT.page-1);dtDraw();};
