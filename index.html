@@ -96,6 +96,7 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
     <button data-page="model">Predictive Model</button>
     <button data-page="alt">Alternate Site Suitability</button>
     <button data-page="auto">Spatial Autocorrelation</button>
+    <button data-page="remote">Remote Sensing for Lake Depth Estimation</button>
     <button data-page="about">About</button>
   </nav>
 </header>
@@ -188,6 +189,23 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   </div>
 </section>
 
+<section id="remote" class="page">
+  <div class="card wide">
+    <h3>Estimated Mean Depth of Yellowstone Lake (2016–2025)</h3>
+    <ul class="narr" style="padding-left:20px">
+      <li>Using Google Earth Engine, imagery from the Sentinel-2 satellite was retrieved to estimate the water surface area of Yellowstone Lake during the first week of August.</li>
+      <li>Sentinel-2 was chosen because of its 5-day return time.</li>
+      <li>The years 2016–2025 were selected because of improvements in Sentinel-2 data collection during this period.</li>
+      <li>Using the estimated water surface area and the lake bathymetry, the mean baseline depth of the lake floor was calculated and used to model the mean water level. Subtracting the predicted mean water level from the mean lake-floor depth gives the mean predicted lake depth in meters.</li>
+      <li>The published mean depth of Yellowstone Lake is 43 m (Kaplinski et al. 1991).</li>
+    </ul>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="card"><h3>Annual Estimated Water Area of Yellowstone Lake</h3><div class="chartbox"><canvas id="c-rs-area"></canvas></div><p class="note">Water area estimated by remote sensing with Sentinel-2 imagery.</p></div>
+    <div class="card"><h3>Annual Estimated Yellowstone Lake Depth</h3><div class="chartbox"><canvas id="c-rs-depth"></canvas></div><p class="note">Dashed line is the linear trend. Published mean depth: 43 m.</p></div>
+  </div>
+  <div class="card wide" style="margin-top:16px"><h3>Annual estimates</h3><table id="t-rs"></table></div>
+</section>
 <section id="about" class="page">
   <div class="card wide">
     <h3>About this dashboard</h3>
@@ -636,7 +654,18 @@ $('dt-csv').onclick=()=>{
 };
 
 // ---------- navigation ----------
-const renderers={intro:renderIntro,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,about:renderAbout};
+const RS=[[2016,337.33,35.99],[2017,340.73,47.86],[2018,340.46,46.91],[2019,337.88,37.82],[2020,340.07,45.57],[2021,337.47,36.37],[2022,339.60,43.92],[2023,339.55,43.78],[2024,338.78,41.13],[2025,337.14,35.31]];
+function renderRemote(){
+  const trend=i=>{ const n=RS.length,xs=RS.map(r=>r[0]),ys=RS.map(r=>r[i]),mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n; const s=xs.reduce((a,x,k)=>a+(x-mx)*(ys[k]-my),0)/xs.reduce((a,x)=>a+(x-mx)**2,0); return [xs[0],xs[n-1]].map(x=>({x,y:my+s*(x-mx)})); };
+  const mk=(id,i,label,ytitle,scale)=>makeChart(id,{type:'scatter',data:{datasets:[
+    {label,data:RS.map(r=>({x:r[0],y:r[i]})),backgroundColor:'#d9a441',pointRadius:7,pointHoverRadius:9},
+    {label:'Trend',type:'line',data:trend(i),borderColor:'#4a2a17',borderDash:[8,4],borderWidth:2,pointRadius:0}]},
+    options:{maintainAspectRatio:false,scales:{x:{min:2015.5,max:2025.5,ticks:{stepSize:1,precision:0},title:{display:true,text:'Year'}},y:{...scale,title:{display:true,text:ytitle}}}}});
+  mk('c-rs-area',1,'Water area (km²)','Estimated water area (km²)',{});
+  mk('c-rs-depth',2,'Estimated mean depth (m)','Estimated mean lake depth (m)',{min:35,max:48});
+  $('t-rs').innerHTML='<tr><th>Year</th><th>Water area (km²)</th><th>Estimated mean depth (m)</th></tr>'+RS.map(r=>`<tr><td>${r[0]}</td><td>${r[1].toFixed(1)}</td><td>${r[2].toFixed(1)}</td></tr>`).join('');
+}
+const renderers={intro:renderIntro,deploy:renderDeploy,model:renderModel,alt:renderAlt,auto:renderAuto,remote:renderRemote,about:renderAbout};
 async function show(page){
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
   document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===page));
