@@ -656,10 +656,10 @@ $('dt-csv').onclick=()=>{
 const RS=[[2016,337.33,35.99],[2017,340.73,47.86],[2018,340.46,46.91],[2019,337.88,37.82],[2020,340.07,45.57],[2021,337.47,36.37],[2022,339.60,43.92],[2023,339.55,43.78],[2024,338.78,41.13],[2025,337.14,35.31]];
 function renderRemote(){
   const trend=i=>{ const n=RS.length,xs=RS.map(r=>r[0]),ys=RS.map(r=>r[i]),mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n; const s=xs.reduce((a,x,k)=>a+(x-mx)*(ys[k]-my),0)/xs.reduce((a,x)=>a+(x-mx)**2,0); return [xs[0],xs[n-1]].map(x=>({x,y:my+s*(x-mx)})); };
-  const mk=(id,i,label,ytitle,scale)=>makeChart(id,{type:'scatter',data:{datasets:[
-    {label,data:RS.map(r=>({x:r[0],y:r[i]})),backgroundColor:'#d9a441',pointRadius:7,pointHoverRadius:9,clip:false},
-    {label:'Trend',type:'line',data:trend(i),borderColor:'#4a2a17',borderDash:[8,4],borderWidth:2,pointRadius:0}]},
-    options:{maintainAspectRatio:false,layout:{padding:12},scales:{x:{min:2015,max:2026,ticks:{stepSize:1,precision:0},title:{display:true,text:'Year'}},y:{...scale,title:{display:true,text:ytitle}}}}});
+  const mk=(id,i,label,ytitle,scale)=>{ const tr=trend(i), sl=(tr[1].y-tr[0].y)/(tr[1].x-tr[0].x); makeChart(id,{type:'line',data:{labels:RS.map(r=>r[0]),datasets:[
+    {label,data:RS.map(r=>r[i]),showLine:false,backgroundColor:'#d9a441',borderColor:'#d9a441',pointRadius:7,pointHoverRadius:9},
+    {label:'Trend',data:RS.map(r=>tr[0].y+sl*(r[0]-tr[0].x)),borderColor:'#4a2a17',borderDash:[8,4],borderWidth:2,pointRadius:0}]},
+    options:{maintainAspectRatio:false,layout:{padding:12},scales:{x:{offset:true,title:{display:true,text:'Year'}},y:{...scale,title:{display:true,text:ytitle}}}}}); };
   mk('c-rs-depth',2,'Estimated mean depth (m)','Estimated mean lake depth (m)',{min:33,max:50});
   $('t-rs').innerHTML='<tr><th>Year</th><th>Water area (km²)</th><th>Estimated mean depth (m)</th></tr>'+RS.map(r=>`<tr><td>${r[0]}</td><td>${r[1].toFixed(1)}</td><td>${r[2].toFixed(1)}</td></tr>`).join('');
 }
