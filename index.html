@@ -624,7 +624,7 @@ async function renderIntro(){
   makeChart('c-intro',{type:'line',data:{labels:lab,datasets:[
     {label:'Trout',data:[1300,1250,900,650],borderColor:'#5E8FD0',backgroundColor:'#5E8FD0',pointRadius:4,tension:0},
     {label:'Sucker',data:[850,690,700,550],borderColor:'#6aaa73',backgroundColor:'#6aaa73',pointRadius:4,tension:0}]},
-    options:{maintainAspectRatio:false,plugins:{legend:{position:'right'}},scales:{y:{min:500,max:1300,title:{display:true,text:'Number of fish',font:{size:15}}},x:{title:{display:true,text:'Depth interval (m)',font:{size:15}}}}}});
+    options:{maintainAspectRatio:false,layout:{padding:{top:14,right:8}},plugins:{legend:{position:'right'}},scales:{y:{min:500,max:1400,title:{display:true,text:'Number of fish',font:{size:15}}},x:{offset:true,title:{display:true,text:'Depth interval (m)',font:{size:15}}}}}});
 }
 // ---------- page: about (dataset list + interactive table) ----------
 const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
