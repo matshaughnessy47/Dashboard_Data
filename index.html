@@ -456,7 +456,7 @@ const SITE_COL={even:'#377eb8',odd:'#e31a1c',fixed:'#4daf4a'};
 function initModelMap(){
   if(maps['map-model']) return maps['map-model'];
   const m=L.map('map-model',{...LOCK,maxZoom:16}).fitBounds(LAKE_BOUNDS);
-  L.tileLayer(HILLSHADE,{attribution:'Esri World Hillshade',maxZoom:16}).addTo(m);
+  L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{attribution:'USGS National Map – NAIP / imagery',maxZoom:16,maxNativeZoom:16}).addTo(m);
   m.prob=L.tileLayer(TILES+'/Probability_Model/MapServer/tile/{z}/{y}/{x}',{minZoom:10,maxZoom:16,maxNativeZoom:16,opacity:.85,attribution:'Probability Model'}).addTo(m);
   m.nets=L.layerGroup().addTo(m); m.sites=L.layerGroup(); m.bad=L.layerGroup();
   L.control.layers(null,{'Probability Model':m.prob,'Net Deployments':m.nets,'Site Locations':m.sites,'Bad Sites (top 5 failures)':m.bad},{collapsed:false,position:'topright'}).addTo(m);
