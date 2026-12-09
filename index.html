@@ -84,6 +84,31 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
 .selbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .narr{font-size:.97rem;line-height:1.65;color:#333}.narr h4{margin:14px 0 4px;color:#4a2a17}.narr p{margin:0 0 10px;max-width:1100px}
 .nextbtn:hover{background:#d9a441;color:#4a2a17}
+.grid{grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr))}
+.card{min-width:0;overflow-x:auto}
+@media (max-width:760px){
+  header{position:static;padding:10px 12px 0}
+  header h1{font-size:1rem;line-height:1.25}
+  header p{font-size:.68rem;margin:2px 0 6px;letter-spacing:.3px}
+  .hero{gap:10px}.hero img{height:52px}
+  nav{position:sticky;top:0;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:6px -12px 0;padding:0 12px;gap:2px}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:0 0 auto;white-space:nowrap;padding:12px 14px;font-size:.84rem}
+  main{padding:12px}
+  .card{padding:12px}
+  .grid{gap:12px}
+  .map{height:62vh;min-height:360px}
+  .chartbox,.chartbox.sm{height:260px}
+  .controls{flex-direction:column;align-items:stretch;gap:10px;padding:10px 12px}
+  .controls label{display:flex;flex-direction:column;gap:4px}
+  .controls select,.controls input{width:100%!important;font-size:16px;min-height:42px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kpi{min-width:0;padding:8px 10px}.kpi b{font-size:1.2rem}
+  .narr{font-size:.92rem}
+  .nextbtn,.btn,#dt-card button{min-height:42px}
+  .selbtn{min-width:44px;min-height:44px}
+  .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
+}
 </style>
 </head>
 <body>
@@ -624,7 +649,7 @@ async function renderIntro(){
   makeChart('c-intro',{type:'line',data:{labels:lab,datasets:[
     {label:'Trout',data:[1300,1250,900,650],borderColor:'#5E8FD0',backgroundColor:'#5E8FD0',pointRadius:4,tension:0,clip:false},
     {label:'Sucker',data:[850,690,700,550],borderColor:'#6aaa73',backgroundColor:'#6aaa73',pointRadius:4,tension:0,clip:false}]},
-    options:{maintainAspectRatio:false,layout:{padding:{top:14,right:8,left:6}},plugins:{legend:{position:'right'}},scales:{y:{min:0,max:1400,title:{display:true,text:'Number of fish',font:{size:15}}},x:{offset:false,title:{display:true,text:'Depth interval (m)',font:{size:15}}}}}});
+    options:{maintainAspectRatio:false,layout:{padding:{top:14,right:8,left:6}},plugins:{legend:{position:window.innerWidth<760?'bottom':'right'}},scales:{y:{min:0,max:1400,title:{display:true,text:'Number of fish',font:{size:15}}},x:{offset:false,title:{display:true,text:'Depth interval (m)',font:{size:15}}}}}});
 }
 // ---------- page: about (dataset list + interactive table) ----------
 const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
