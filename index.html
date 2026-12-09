@@ -109,9 +109,12 @@ table.clickable tr:not(:first-child):hover{background:#f6ecd9}table.clickable tr
   .selbtn{min-width:44px;min-height:44px}
   .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
 }
+body.embed header,body.embed .narr,body.embed #model .grid>.card:not(:first-child),body.embed #model .controls{display:none!important}
+body.embed main{padding:0}body.embed #model .grid{margin:0}body.embed #model .card{margin:0;box-shadow:none}body.embed .map{height:calc(100vh - 70px)!important}
 </style>
 </head>
 <body>
+<script>if(/[?&]embed\b/.test(location.search))document.body.classList.add('embed')</script>
 <header>
   <div class="hero"><img src="mattsmaps.png?v=2" alt="Matt's Maps"><div><h1>Yellowstone Lake Distribution Netting – Above Thermocline Analysis</h1>
   <p>Yellowstone Lake Distribution Netting &middot; Lake Trout Suppression Program</p></div></div>
