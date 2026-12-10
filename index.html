@@ -527,7 +527,7 @@ function initModelMap(){
   L.tileLayer('https://basemap.nationalmap.gov/arcgis/rest/services/USGSImageryOnly/MapServer/tile/{z}/{y}/{x}',{attribution:'USGS National Map – NAIP / imagery',maxZoom:16,maxNativeZoom:16}).addTo(m);
   m.prob=L.tileLayer(TILES+'/Probability_Model/MapServer/tile/{z}/{y}/{x}',{minZoom:10,maxZoom:16,maxNativeZoom:16,opacity:.85,attribution:'Probability Model'}).addTo(m);
   m.nets=L.layerGroup().addTo(m); m.sites=L.layerGroup(); m.bad=L.layerGroup();
-  L.control.layers(null,{'Probability Model':m.prob,'Net Deployments':m.nets,'Site Locations':m.sites,'Bad Sites (top 5 failures)':m.bad},{collapsed:false,position:'topright'}).addTo(m);
+  L.control.layers(null,{'Probability Model':m.prob,'Net Deployments':m.nets,'Site Locations':m.sites,'Bad Sites (top 5 failures)':m.bad},{collapsed:true,position:'topright'}).addTo(m);
   maps['map-model']=m; return m;
 }
 async function renderModel(){
@@ -569,7 +569,7 @@ async function renderAlt(){
     m.l70=L.tileLayer(TILES+'/Site_Suitability_80__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
     m.l80=L.tileLayer(TILES+'/Site_Suitability_70__WTL1/MapServer/tile/{z}/{y}/{x}',opt).addTo(m);
     m.sitesL=L.layerGroup();
-    L.control.layers(null,{'Site Locations':m.sitesL},{collapsed:false}).addTo(m);
+    L.control.layers(null,{'Site Locations':m.sitesL},{collapsed:true}).addTo(m);
     svcJSON(q('Site_Suitability_80__WFL1/FeatureServer/5')).then(j=>L.geoJSON(j,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:5,color:'#fff',weight:1,fillColor:'#e31a1c',fillOpacity:1}),onEachFeature:(f,l)=>l.bindPopup(()=>tableHtml('Site location',f.properties,lakeFlag(f.geometry.coordinates[1],f.geometry.coordinates[0])))}).addTo(m.sitesL)).catch(()=>{});
     const clip=()=>{
       const size=m.getSize(), nw=m.containerPointToLayerPoint([0,0]), se=m.containerPointToLayerPoint(size);
