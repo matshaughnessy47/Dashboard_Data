@@ -729,7 +729,10 @@ $('period').onchange=()=>{ $('deploy-year').value='all'; show('deploy'); };
 
 
 ['auto-year','auto-stat','auto-cell'].forEach(i=>$(i).onchange=()=>show('auto'));
-show(renderers[location.hash.slice(1)]?location.hash.slice(1):'intro');
+if('scrollRestoration' in history) history.scrollRestoration='manual';
+const toTop=()=>{window.scrollTo(0,0);document.documentElement.scrollTop=0;document.body.scrollTop=0;};
+show(renderers[location.hash.slice(1)]?location.hash.slice(1):'intro').then(()=>{toTop();setTimeout(toTop,300);});
+window.addEventListener('load',()=>setTimeout(toTop,100));
 </script>
 </body>
 </html>
