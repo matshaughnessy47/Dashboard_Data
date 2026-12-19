@@ -146,7 +146,7 @@ body.embed main{padding:0}body.embed #model .grid{margin:0}body.embed #model .ca
         <option value="2004-2013" selected>Historic sampling 2004–2013</option>
         <option value="1976-2009">Classical 1976–2009</option>
         <option value="2010-2019">2010–2019</option>
-        <option value="2020-2025">2020–2025</option>
+        <option value="2020-2025">2020–present</option>
       </select></label>
     <label>Year <select id="deploy-year"></select></label>
     <label>Depth limit (m) <input id="depthlim" type="number" value="10" min="1" max="100" style="width:70px"></label>
@@ -263,6 +263,32 @@ body.embed main{padding:0}body.embed #model .grid{margin:0}body.embed #model .ca
     <h4 style="margin:14px 0 4px;color:#4a2a17">Netting database</h4>
     <p class="narr">Before analysis, all assessment data from 1976–2025 were cleaned, reformatted to match the current data sheets, and entered into a SQLite database. The reformatted data are easily accessible and can be loaded into R with a single line of code, and future data can be added to the database quickly and used immediately. SQLite currently allows only one user at a time, so the distribution netting and micromesh data are being migrated to PostgreSQL, a multi-user system.</p>
   </div>
+  <div class="card wide" id="up-card" style="margin-top:16px">
+    <h3>Upload new netting data</h3>
+    <p class="narr">New Excel data can be added to the dashboard so it appears in the maps and Deployment Analysis statistics for everyone. Uploaded files are stored with the dashboard and are merged with the existing datasets each time the dashboard opens.</p>
+    <h4 style="margin:12px 0 4px;color:#4a2a17">How to upload</h4>
+    <ol class="narr" style="padding-left:22px">
+      <li>Prepare an Excel workbook (.xlsx) with the data on the <b>first sheet</b> and column names in <b>row 1</b>. Use <b>one row per fish</b>, in the same layout as the Modern Assessment netting dataset (see the field list when you open that dataset below).</li>
+      <li>These columns are <b>required</b>: <code>activityid</code>, <code>year</code>, <code>site</code>, <code>depthstart</code>, <code>depthend</code>, <code>depthstrata</code> (AT, MID or D), and a location for each net, either <code>eastingbegin</code>/<code>northingbegin</code> (UTM zone 12) or <code>latitude</code>/<code>longitude</code>. <code>eastingend</code>/<code>northingend</code>, <code>species</code>, <code>totallength</code> and the other fields in the modern dataset are optional but kept. Every net set needs at least one row.</li>
+      <li>Choose the file below and select <b>Check file</b>. The dashboard reports the number of rows, net sets, years and any missing columns, and nothing is saved yet.</li>
+      <li>Pick which datasets the data belongs to (use <b>Modern</b> and <b>Combined</b> for assessment netting; <b>Micromesh</b> for micromesh sheets), enter the upload password, and select <b>Upload</b>.</li>
+      <li>The data appears immediately for you. For other visitors it appears after the site refreshes, usually within a few minutes. Uploaded data can be removed again from the list below if a file was uploaded by mistake.</li>
+    </ol>
+    <div class="controls" style="margin-top:10px">
+      <input type="file" id="up-file" accept=".xlsx,.xls,.csv">
+      <button class="btn" id="up-check">Check file</button>
+    </div>
+    <div class="controls">
+      <span class="note" style="margin:0">Add to:</span>
+      <label><input type="checkbox" id="up-t-modern" checked> Modern</label>
+      <label><input type="checkbox" id="up-t-combined" checked> Combined</label>
+      <label><input type="checkbox" id="up-t-micro"> Micromesh</label>
+      <input type="password" id="up-pass" placeholder="Upload password" autocomplete="off" style="min-width:180px">
+      <button class="btn" id="up-send" disabled>Upload</button>
+    </div>
+    <div id="up-msg" class="note" style="margin:8px 0 0"></div>
+    <div id="up-list" style="margin-top:12px"></div>
+  </div>
   <div class="card wide" style="margin-top:16px"><h3>Datasets <span class="note">– click a dataset to open it as an interactive table</span></h3>
     <table id="t-datasets" class="clickable"></table>
     <p style="margin:12px 0 0"><button class="btn" id="exp-nets">Export processed shallow (AT) net sets – CSV</button> <span class="note">One row per net set with the calculated failure result (end depth &gt; 10 m).</span></p>
@@ -314,8 +340,28 @@ function toRecords(j){
   return [];
 }
 const rawCache = {};
+// Web app that saves uploaded data into the repo (see tools/upload-backend.gs); empty = uploads disabled
+const UPLOAD_URL = '';
+const UP = {list:[], promise:null};
+function loadUploads(){
+  if(!UP.promise) UP.promise=(async()=>{
+    try{
+      const r=await fetch('uploads/index.json?t='+Date.now()); if(!r.ok) return;
+      for(const e of await r.json()){
+        if(UP.list.some(x=>x.id===e.id)) continue;
+        try{ const rr=await fetch('uploads/'+encodeURI(e.file)); if(rr.ok) UP.list.push(Object.assign({},e,{rows:await rr.json()})); }catch(_){}
+      }
+    }catch(_){}
+  })();
+  return UP.promise;
+}
 async function getRaw(name){
-  if(!rawCache[name]){ const d=DATASETS[name]; rawCache[name]=toRecords(await fetchJSON(d.file, d.label)); setStatus(''); }
+  if(!rawCache[name]){
+    const d=DATASETS[name]; let rows=toRecords(await fetchJSON(d.file, d.label));
+    await loadUploads();
+    for(const u of UP.list) if((u.targets||[]).includes(name)) rows=rows.concat(u.rows);
+    rawCache[name]=rows; setStatus('');
+  }
   return rawCache[name];
 }
 async function getData(name){
@@ -482,7 +528,8 @@ function cellRect(c){
 
 // ---------- page: deployment analysis ----------
 async function renderDeploy(){
-  const [y0,y1]=$('period').value.split('-').map(Number); const limit=+$('depthlim').value;
+  let [y0,y1]=$('period').value.split('-').map(Number); const limit=+$('depthlim').value;
+  if(y0===2020) y1=Math.max(y1,new Date().getFullYear()+1);
   const ds=await getData(y0<2020?'combined':'modern');
   const deps=ds.deployments.filter(d=>isShallow(d)&&d.year>=y0&&d.year<=y1);
   const yrs=range(y0,y1).filter(y=>deps.some(d=>d.year===y));
@@ -657,6 +704,7 @@ async function renderIntro(){
 // ---------- page: about (dataset list + interactive table) ----------
 const DT={rows:[],view:[],cols:[],page:0,sort:null,dir:1,name:null};
 async function renderAbout(){
+  if(!window._upInit){ window._upInit=true; initUpload(); }
   $('t-datasets').innerHTML='<tr><th>Dataset</th><th>File</th><th>~MB</th><th>Export</th></tr>'+Object.entries(DATASETS).map(([k,d])=>`<tr data-ds="${k}"><td>${d.label}</td><td>${esc(d.file)}</td><td>${d.mb}</td><td style="white-space:nowrap"><button class="btn" data-x="csv">CSV</button> <button class="btn" data-x="json">JSON</button></td></tr>`).join('');
   document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.onclick=()=>openTable(tr.dataset.ds));
   document.querySelectorAll('#t-datasets button[data-x]').forEach(b=>b.onclick=async e=>{
@@ -668,6 +716,105 @@ async function renderAbout(){
     } finally { b.textContent=old; } });
   $('exp-nets').onclick=async()=>{ const ds=await getData('combined'); setStatus('');
     const rows=ds.deployments.filter(isShallow).map(d=>netRow(d,10)); download('shallow_net_sets.csv',toCSV(rows,Object.keys(rows[0])),'text/csv'); };
+}
+// ---------- upload new data ----------
+const UPQ={rows:null,name:'',ok:false};
+const upMsg=(t,err)=>{ const m=$('up-msg'); m.textContent=t||''; m.style.color=err?'#a02020':''; };
+function loadXLSX(){
+  if(window.XLSX) return Promise.resolve();
+  return new Promise((res,rej)=>{ const s=document.createElement('script'); s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload=res; s.onerror=()=>rej(new Error('Could not load the Excel reader (check your connection).')); document.head.appendChild(s); });
+}
+function serialToDate(n){ return new Date(Math.round((n-25569)*86400000)).toISOString().slice(0,10); }
+function serialToTime(n){ const s=Math.round((n%1)*86400)%86400; const p=v=>String(v).padStart(2,'0'); return p(Math.floor(s/3600))+':'+p(Math.floor(s/60)%60)+':'+p(s%60); }
+async function parseUpload(file){
+  await loadXLSX();
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+  const ws=wb.Sheets[wb.SheetNames[0]]; if(!ws) throw new Error('The workbook has no sheets.');
+  const rows=XLSX.utils.sheet_to_json(ws,{defval:null,raw:true,blankrows:false});
+  return rows.map(r=>{
+    const o={};
+    for(const k in r){
+      const key=String(k).trim().toLowerCase().replace(/[\s_]+/g,''); let v=r[k];
+      if(typeof v==='string'){ v=v.trim(); if(v==='') v=null; }
+      if(typeof v==='number'){
+        if(/^date/.test(key)&&v>20000) v=serialToDate(v);
+        else if(/^time/.test(key)&&v>=0&&v<1) v=serialToTime(v);
+        else if(key==='activityid'||key==='fishid') v=String(v);
+      }
+      o[key]=v;
+    }
+    return o;
+  });
+}
+function checkUpload(rows){
+  if(!rows.length) return {errors:['The first sheet has no data rows.'],info:''};
+  const keys=new Set(); rows.forEach(r=>Object.keys(r).forEach(k=>keys.add(k)));
+  const has=re=>[...keys].some(k=>re.test(k)), errors=[];
+  if(!has(/activity/)) errors.push('activityid');
+  if(!has(/year/)) errors.push('year');
+  if(!has(/^site/)) errors.push('site');
+  if(!has(/depth.*start|^depth$/)) errors.push('depthstart');
+  if(!has(/depth.*end/)) errors.push('depthend');
+  if(!has(/^depthstrata$|strat/)) errors.push('depthstrata');
+  if(!((has(/easting/)&&has(/northing/))||(has(/^lat/)&&has(/^lon/)))) errors.push('location (eastingbegin/northingbegin or latitude/longitude)');
+  if(errors.length) return {errors:errors.map(e=>'Missing column: '+e),info:''};
+  const n=normalise(rows), deps=n.deployments;
+  const years=[...new Set(deps.map(d=>d.year).filter(y=>y!=null))].sort(), at=deps.filter(d=>d.strata==='AT').length, noLoc=deps.filter(d=>d.lat==null).length;
+  const warn=[]; if(!at) warn.push('no AT (shallow) net sets found in depthstrata');
+  if(noLoc) warn.push(noLoc+' net set(s) have no usable location and will not be mapped');
+  if(!years.length) return {errors:['No valid years found.'],info:''};
+  return {errors:[],years,info:`${rows.length.toLocaleString()} rows, ${deps.length.toLocaleString()} net sets (${at} shallow), years ${years.join(', ')}.`+(warn.length?' Note: '+warn.join('; ')+'.':'')};
+}
+async function upCall(payload){
+  let r; try{ r=await fetch(UPLOAD_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload)}); }
+  catch(e){ throw new Error('Could not reach the upload service.'); }
+  let j; try{ j=await r.json(); }catch(e){ throw new Error('Unexpected reply from the upload service.'); }
+  if(!j.ok) throw new Error(j.error||'Upload failed.'); return j;
+}
+function renderUploadList(){
+  const L=$('up-list');
+  if(!UP.list.length){ L.innerHTML='<span class="note">No uploaded files yet.</span>'; return; }
+  L.innerHTML='<table><tr><th>File</th><th>Uploaded</th><th>Rows</th><th>Years</th><th>Datasets</th><th></th></tr>'+UP.list.map(u=>`<tr data-id="${esc(u.id)}"><td>${esc(u.name)}</td><td>${esc((u.uploaded||'').slice(0,10))}</td><td>${(u.rows||[]).length.toLocaleString()}</td><td>${esc((u.years||[]).join(', '))}</td><td>${esc((u.targets||[]).join(', '))}</td><td><button class="btn" data-rm="${esc(u.id)}">Remove</button></td></tr>`).join('')+'</table>';
+  L.querySelectorAll('button[data-rm]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.rm, u=UP.list.find(x=>x.id===id); if(!u||!confirm('Remove "'+u.name+'" from the dashboard?')) return;
+    if(!$('up-pass').value){ upMsg('Enter the upload password to remove a file.',true); return; }
+    try{
+      upMsg('Removing…'); await upCall({action:'delete',password:$('up-pass').value,id});
+      const set=new Set(u.rows); for(const t of u.targets||[]) if(rawCache[t]){ rawCache[t]=rawCache[t].filter(r=>!set.has(r)); delete cache[t]; }
+      UP.list=UP.list.filter(x=>x!==u); renderUploadList(); upMsg('Removed. Other visitors will see the change after the site refreshes.');
+    }catch(e){ upMsg(e.message,true); }
+  });
+}
+function initUpload(){
+  loadUploads().then(renderUploadList);
+  if(!UPLOAD_URL){ $('up-send').disabled=true; upMsg('Uploading is not connected yet. Files can still be checked.'); }
+  $('up-file').onchange=()=>{ UPQ.rows=null; UPQ.ok=false; $('up-send').disabled=true; upMsg(''); };
+  $('up-check').onclick=async()=>{
+    const f=$('up-file').files[0]; if(!f){ upMsg('Choose an Excel file first.',true); return; }
+    try{
+      upMsg('Reading '+f.name+'…'); const rows=await parseUpload(f), res=checkUpload(rows);
+      if(res.errors.length){ upMsg(res.errors.join('. ')+'.',true); UPQ.ok=false; $('up-send').disabled=true; return; }
+      UPQ.rows=rows; UPQ.name=f.name; UPQ.years=res.years; UPQ.ok=true;
+      $('up-send').disabled=!UPLOAD_URL; upMsg('Ready to upload: '+res.info);
+    }catch(e){ upMsg(e.message,true); }
+  };
+  $('up-send').onclick=async()=>{
+    if(!UPQ.ok) return;
+    const targets=['modern','combined','micro'].filter(t=>$('up-t-'+t).checked);
+    if(!targets.length){ upMsg('Select at least one dataset.',true); return; }
+    if(!$('up-pass').value){ upMsg('Enter the upload password.',true); return; }
+    const body={action:'upload',password:$('up-pass').value,name:UPQ.name,targets,years:UPQ.years,rows:UPQ.rows};
+    if(JSON.stringify(body).length>30e6){ upMsg('This file is too large to upload (limit about 30 MB).',true); return; }
+    $('up-send').disabled=true;
+    try{
+      upMsg('Uploading…'); const j=await upCall(body); await loadUploads();
+      const entry=Object.assign({},j.entry,{rows:UPQ.rows});
+      if(!UP.list.some(x=>x.id===entry.id)) UP.list.push(entry);
+      for(const t of targets) if(rawCache[t]){ rawCache[t]=rawCache[t].concat(UPQ.rows); delete cache[t]; }
+      UPQ.ok=false; UPQ.rows=null; $('up-file').value=''; renderUploadList();
+      upMsg('Uploaded. The data is now in the dashboard; other visitors will see it after the site refreshes (usually a few minutes).');
+    }catch(e){ upMsg(e.message,true); $('up-send').disabled=false; }
+  };
 }
 async function openTable(name){
   document.querySelectorAll('#t-datasets tr[data-ds]').forEach(tr=>tr.classList.toggle('sel',tr.dataset.ds===name));
